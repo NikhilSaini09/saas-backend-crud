@@ -21,27 +21,45 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
 
     server.setErrorHandler((error: FastifyError, request, reply) => {
         const inputValidationError = error.code === 'FST_ERR_VALIDATION';
+        const statusCode = error.statusCode;
+        const isClientError = Boolean(statusCode && statusCode >= 400 && statusCode < 500);
 
-        if(inputValidationError) {
-            request.log.warn({ error, reqId: request.id }, 'FST_ERR_VALIDATION Request validation failed');
+        if(inputValidationError || isClientError) {
+            request.log.warn({ error, reqId: request.id }, 'Request client/validation error');
         } else {
             request.log.error(error, 'Error occurred in fastify error handler');
         }
 
+        const httpResponseCode: number = inputValidationError
+            ? httpConstants.HTTP_STATUS_BAD_REQUEST
+            : isClientError && statusCode
+                ? statusCode
+                : httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR;
+
+        const errorCode = inputValidationError
+            ? ErrorCodeEnum.INPUT_VALIDATION_FAILED
+            : httpResponseCode === httpConstants.HTTP_STATUS_NOT_FOUND
+                ? ErrorCodeEnum.NOT_FOUND
+                : httpResponseCode === httpConstants.HTTP_STATUS_UNAUTHORIZED
+                    ? ErrorCodeEnum.AUTHENTICATION_FAILED
+                    : httpResponseCode === httpConstants.HTTP_STATUS_FORBIDDEN
+                        ? ErrorCodeEnum.ACCESS_DENIED
+                        : isClientError
+                            ? ErrorCodeEnum.BAD_REQUEST
+                            : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
+
         const errorResponse = {
             status: StatusEnum.FAILURE,
             error: {
-                code: inputValidationError ? ErrorCodeEnum.INPUT_VALIDATION_FAILED : ErrorCodeEnum.INTERNAL_SERVER_ERROR,
-                message: inputValidationError ? error.message || `Input validation failed` : error.message || `Unknown error occurred`,
-            },
+                code: errorCode,
+                message: inputValidationError || isClientError
+                    ? error.message || 'Bad request'
+                    : 'Unexpected internal server error'
+            }
         };
 
-        const httpResponseCode: number = inputValidationError
-            ? httpConstants.HTTP_STATUS_BAD_REQUEST
-            : httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR;
-
         return reply.status(httpResponseCode).send(errorResponse);
-    })
+    });
 };
 
 export default mainRouter;

@@ -1,14 +1,29 @@
-import { Queue } from 'bullmq';
+import { JobsOptions, Queue } from 'bullmq';
 import { TAny } from '../../types/common.js';
 import { JobTypes } from './job.types.js';
-import { redisConfig } from '../../plugin/index.js';
+import { bullmqRedisConfig } from '../../plugin/config.js';
 
 export class BaseQueue {
-    private queue: Queue;
+    protected queue: Queue;
 
-    constructor(queueName: JobTypes.QueueNameEnum) {
+    constructor(queueName: JobTypes.QueueNameEnum, defaultJobOptions?: JobsOptions) {
         this.queue = new Queue(queueName, {
-            connection: redisConfig
+            connection: bullmqRedisConfig,
+            defaultJobOptions: {
+                attempts: 3,
+                backoff: {
+                    type: 'exponential',
+                    delay: 1000
+                },
+                removeOnComplete: {
+                    age: 3600,
+                    count: 500
+                },
+                removeOnFail: {
+                    age: 86400
+                },
+                ...defaultJobOptions
+            }
         });
     }
 
@@ -24,8 +39,30 @@ export class BaseQueue {
         return this.queue.getJob(jobId);
     }
 
-    public addJobToQueue(jobType: JobTypes.JobTypeEnum, jobData: TAny, jobOptions: JobTypes.TJobOptions) {
+    public addJobToQueue(
+        jobType: JobTypes.JobTypeEnum,
+        jobData: TAny,
+        jobOptions?: JobTypes.TJobOptions
+    ) {
         return this.queue.add(jobType, jobData, jobOptions);
+    }
+
+    public async upsertScheduler(
+        schedulerId: string,
+        everyMs: number,
+        jobType: JobTypes.JobTypeEnum,
+        jobData: TAny,
+        jobOptions?: JobTypes.TJobOptions
+    ) {
+        return this.queue.upsertJobScheduler(
+            schedulerId,
+            { every: everyMs },
+            {
+                name: jobType,
+                data: jobData,
+                opts: jobOptions
+            }
+        );
     }
 
     public async clearJobById(jobId: string): Promise<void> {
@@ -53,10 +90,6 @@ export class BaseQueue {
 
     public obliterateAllJobs() {
         return this.queue.obliterate({ force: true });
-    }
-
-    public clearQueue() {
-        return this.queue.obliterate();
     }
 
     public async close(): Promise<void> {

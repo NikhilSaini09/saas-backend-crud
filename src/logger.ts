@@ -4,11 +4,36 @@ const valuesToBeRedactInLogs = [
     'clientId',
     'dob',
     'email',
+    '*.email',
+    '*.*.email',
     'hashPassword',
+    'passwordHash',
+    '*.passwordHash',
+    '*.*.passwordHash',
     'password',
+    '*.password',
+    '*.*.password',
+    'req.body.password',
     'newPassword',
-    'phoneNumber'
-]
+    '*.newPassword',
+    '*.*.newPassword',
+    'currentPassword',
+    '*.currentPassword',
+    'phoneNumber',
+    '*.phoneNumber',
+    'token',
+    '*.token',
+    'refreshToken',
+    '*.refreshToken',
+    'accessToken',
+    '*.accessToken',
+    'authorization',
+    '*.authorization',
+    'req.headers.authorization',
+    'REDIS_PASSWORD',
+    'JWT_SECRET',
+    'ENCRYPTION_SECRET'
+];
 
 export const loggerConfig: LoggerOptions = {
     level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',

@@ -52,8 +52,8 @@ const SuperAdminAlertSchema = new Schema(
         },
         severity: {
             type: String,
-            enum: Object.values(SeverityEnum),
-            default: "SEV4"
+            enum: [...Object.values(SeverityEnum), null],
+            default: SeverityEnum.SEV4
         },
         actorUserEmail: { type: String, required: true, index: true },
         actorSystemRole: {
@@ -69,14 +69,15 @@ const SuperAdminAlertSchema = new Schema(
         summary: { type: String, required: true },
         diff: {
             type: DiffSchema,
-            required: true
+            required: false,
+            default: null
         },
         ip: { type: String },
         isRead: { type: Boolean, default: false, index: true },
         createdAt: {
             type: Date,
             default: Date.now,
-            expires: "31d"
+            expires: '31d'
         }
     },
     {

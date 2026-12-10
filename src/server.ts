@@ -1,4 +1,4 @@
-import Fasitify, { FastifyInstance, LogController } from 'fastify';
+import Fastify, { FastifyInstance, LogController } from 'fastify';
 import registerPlugins from './plugin/index.js';
 import { NodeEnvEnum } from './types/common.js';
 import { loggerConfig } from './logger.js';
@@ -6,12 +6,12 @@ import { loggerConfig } from './logger.js';
 let serverInstance: FastifyInstance | null = null;
 const nodeEnv = process.env.NODE_ENV || NodeEnvEnum.DEVELOPMENT;
 
-export const buildServer = async () : Promise<FastifyInstance> => {
+export const buildServer = async (): Promise<FastifyInstance> => {
     if(serverInstance) {
         return serverInstance;
     }
 
-    const server = Fasitify({
+    const server = Fastify({
         logger: loggerConfig,
         logController: new LogController({
             disableRequestLogging: nodeEnv === NodeEnvEnum.PRODUCTION || nodeEnv === NodeEnvEnum.STAGING,

@@ -41,7 +41,7 @@ const AuditLogSchema = new Schema(
         createdAt: {
             type: Date,
             default: Date.now,
-            expires: "30d"
+            expires: '30d'
         }
     },
     {
@@ -54,6 +54,7 @@ const AuditLogSchema = new Schema(
 );
 
 AuditLogSchema.index({ createdAt: -1, responseStatusCode: 1 });
+AuditLogSchema.index({ orgId: 1, createdAt: -1 });
 
 export const AuditLogs = mongoose.model<IAuditLogs>(
     'AuditLogs',

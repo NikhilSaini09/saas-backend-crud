@@ -1,7 +1,18 @@
 import { SystemRoleEnum } from '../../types/common.js';
-import { TPrismaUser } from '../data.types.js';
+import { TAuthUserWithPassword, TCreateRefreshTokenInput, TPrismaUser } from '../data.types.js';
 import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAuthRepo } from './interfaces/IAuthRepo.js';
+import { cacheService } from '../../infra/cache/CacheService.js';
+
+const SUPER_ADMIN_ID_CACHE_KEY = 'auth:super_admin_id';
+const USERS_LIST_CACHE_KEY = 'routes:auth:users_list';
+const ROLE_CACHE_TTL_SECONDS = 300;
+const USERS_LIST_CACHE_TTL_SECONDS = 60;
+
+type TCachedPrismaUser = Omit<TPrismaUser, 'createdAt' | 'updatedAt'> & {
+    createdAt: string | Date;
+    updatedAt: string | Date;
+};
 
 export class AuthRepoPostgres implements IAuthRepo {
     private prismaClient: PrismaClient;
@@ -11,28 +22,62 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async getSuperAdminClientRoleId(): Promise<string | null> {
+        const cached = await cacheService.get<string>(SUPER_ADMIN_ID_CACHE_KEY);
+        if(cached) {
+            return cached;
+        }
+
         const checkSuperAdmin = await this.prismaClient.user.findFirst({
             where: {
-                systemRole: SystemRoleEnum.SUPER_ADMIN
+                systemRole: SystemRoleEnum.SUPER_ADMIN,
+                isActive: true
             },
             select: {
                 id: true
             }
         });
-        return checkSuperAdmin?.id ?? null;
+
+        const superAdminId = checkSuperAdmin?.id ?? null;
+        if(superAdminId) {
+            await cacheService.set(SUPER_ADMIN_ID_CACHE_KEY, superAdminId, ROLE_CACHE_TTL_SECONDS);
+        }
+
+        return superAdminId;
     }
 
-    async isUserSuperAdmin(userId: string): Promise<Boolean> {
+    async isUserSuperAdmin(userId: string): Promise<boolean> {
+        const cacheKey = `auth:is_super_admin:${userId}`;
+        const cached = await cacheService.get<boolean>(cacheKey);
+        if(cached !== null) {
+            return cached;
+        }
+
         const isSuperAdmin = await this.prismaClient.user.findFirst({
             where: {
                 id: userId,
-                systemRole: SystemRoleEnum.SUPER_ADMIN
+                systemRole: SystemRoleEnum.SUPER_ADMIN,
+                isActive: true
+            },
+            select: {
+                id: true
             }
         });
-        return !!isSuperAdmin;
+
+        const result = Boolean(isSuperAdmin);
+        await cacheService.set(cacheKey, result, ROLE_CACHE_TTL_SECONDS);
+        return result;
     }
 
     async listUsers(): Promise<TPrismaUser[]> {
+        const cachedUsers = await cacheService.get<TCachedPrismaUser[]>(USERS_LIST_CACHE_KEY);
+        if(cachedUsers) {
+            return cachedUsers.map((user) => ({
+                ...user,
+                createdAt: new Date(user.createdAt),
+                updatedAt: new Date(user.updatedAt)
+            }));
+        }
+
         const allUsers = await this.prismaClient.user.findMany({
             select: {
                 id: true,
@@ -44,6 +89,66 @@ export class AuthRepoPostgres implements IAuthRepo {
                 updatedAt: true
             }
         });
+
+        await cacheService.set(USERS_LIST_CACHE_KEY, allUsers, USERS_LIST_CACHE_TTL_SECONDS);
         return allUsers;
     }
-};
+
+    async getUserWithPasswordByEmail(email: string): Promise<TAuthUserWithPassword | null> {
+        return this.prismaClient.user.findUnique({
+            where: {
+                email: email.trim().toLowerCase()
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                passwordHash: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async createRefreshToken(data: TCreateRefreshTokenInput): Promise<void> {
+        await this.prismaClient.refreshToken.create({
+            data: {
+                userId: data.userId,
+                tokenHash: data.tokenHash,
+                expiresAt: data.expiresAt
+            }
+        });
+    }
+
+    async getActiveUserByTokenHash(tokenHash: string): Promise<TPrismaUser | null> {
+        const record = await this.prismaClient.refreshToken.findFirst({
+            where: {
+                tokenHash,
+                revokedAt: null,
+                expiresAt: {
+                    gt: new Date()
+                },
+                user: {
+                    isActive: true
+                }
+            },
+            select: {
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        systemRole: true,
+                        isActive: true,
+                        createdAt: true,
+                        updatedAt: true
+                    }
+                }
+            }
+        });
+
+        return record?.user ?? null;
+    }
+}

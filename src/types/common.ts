@@ -71,7 +71,9 @@ export enum ErrorCodeEnum {
     USER_NOT_FOUND = 'USER_NOT_FOUND',
     SUPER_ADMIN_NOT_FOUND = 'SUPER_ADMIN_NOT_FOUND',
     INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR',
-    INPUT_VALIDATION_FAILED = 'INPUT_VALIDATION_FAILED'
+    INPUT_VALIDATION_FAILED = 'INPUT_VALIDATION_FAILED',
+    NOT_FOUND = 'NOT_FOUND',
+    BAD_REQUEST = 'BAD_REQUEST'
 }
 
 export const Any = Type.Any();
@@ -81,7 +83,6 @@ export const User = Type.Object({
     id: Type.String(),
     name: Type.String(),
     email: Type.String(),
-    passwordHash: Type.String(),
     systemRole: Type.Enum(SystemRoleEnum),
     isActive: Type.Boolean(),
     createdAt: Type.String(),

@@ -1,11 +1,13 @@
 {
   "name": "crud",
   "version": "1.0.0",
-  "main": "src/main.ts",
+  "main": "dist/main.js",
   "scripts": {
     "build": "tsc",
-    "start": "node src/main.ts",
+    "start": "node dist/main.js",
+    "start:build": "npm run build && node dist/main.js",
     "dev": "tsx watch src/main.ts",
+    "lint": "eslint .",
     "db:fakeData": "tsx src/data/scripts/fake_data_insertion.ts",
     "prisma:generate": "prisma generate --schema=src/data/models/prisma/schema.prisma",
     "prisma:migrate": "prisma migrate dev --schema=src/data/models/prisma/schema.prisma",
@@ -26,8 +28,10 @@
     "bullmq": "^6.7.11",
     "dotenv": "^18.0.10",
     "fastify": "^5.12.8",
+    "fastify-plugin": "^6.0.1",
     "ioredis": "^6.1.1",
-    "mongoose": "^8.24.12"
+    "mongoose": "^8.24.12",
+    "pino": "^10.4.0"
   },
   "devDependencies": {
     "@bull-board/api": "^9.14.0",

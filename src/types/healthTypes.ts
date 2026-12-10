@@ -8,7 +8,7 @@ export const HealthResponseSchema = Type.Object({
 
 export const EchoBodySchema = Type.Object({
     message: Type.String({ minLength: 1 }),
-    count: Type.Optional(Type.Integer())
+    count: Type.Optional(Type.Integer({ minimum: 1 }))
 });
 
 export type TEchoBodySchema = Static<typeof EchoBodySchema>;

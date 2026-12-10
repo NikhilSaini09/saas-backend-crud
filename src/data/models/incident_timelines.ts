@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { IncidentEventTypeEnum } from '../../types/common.js';
 
-export interface ItimelineEntry {
+export interface ITimelineEntry {
     type: IncidentEventTypeEnum;
     actorUserId: string | null;
     message: string;
@@ -13,7 +13,7 @@ export interface ItimelineEntry {
 export interface IIncidentTimeline extends Document {
     incidentId: number;
     orgId: number;
-    entries: ItimelineEntry[];
+    entries: ITimelineEntry[];
     createdAt: Date;
     updatedAt: Date;
 }

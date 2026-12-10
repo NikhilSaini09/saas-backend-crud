@@ -1,40 +1,66 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { appLogger } from '../logger.js';
 import { TAny, TUser } from '../types/common.js';
-import { MongoDbRepoProvider } from '../data/factories/MongoDbRepoProvider.js';
 import { TAuditLogEntry } from '../apps/admin/admin.types.js';
 import { RequestHeadersEnum } from '../data/data.types.js';
+
+const SENSITIVE_KEYS = new Set([
+    'password',
+    'newpassword',
+    'currentpassword',
+    'passwordhash',
+    'hashpassword',
+    'token',
+    'refreshtoken',
+    'accesstoken',
+    'secret',
+    'authorization'
+]);
+
+const sanitizeValue = (value: unknown): unknown => {
+    if(Array.isArray(value)) {
+        return value.map((item) => sanitizeValue(item));
+    }
+
+    if(value && typeof value === 'object') {
+        const sanitized: Record<string, unknown> = {};
+        for(const [key, entryValue] of Object.entries(value as Record<string, unknown>)) {
+            sanitized[key] = SENSITIVE_KEYS.has(key.toLowerCase())
+                ? '**********'
+                : sanitizeValue(entryValue);
+        }
+        return sanitized;
+    }
+
+    return value;
+};
 
 export const auditTrailMiddleware = async (
     request: FastifyRequest,
     reply: FastifyReply
 ): Promise<void> => {
-    const mongoDbRepo = MongoDbRepoProvider.getMongoDbRepo();
-
     try {
-        if(request.url === '/health' || !request.curUser) {
+        const cleanUrl = request.url.split('?')[0];
+        if(cleanUrl === '/health' || cleanUrl.startsWith('/admin/queues') || !request.curUser) {
             return;
         }
 
         const user = request.curUser as TUser;
         const contentType = request.headers['content-type'] || '';
-        const updateObject: TAny = contentType.includes('application/json') ? request.body : {};
+        const rawBody: TAny = contentType.includes('application/json') && request.body ? request.body : {};
+        const updateObject: TAny = sanitizeValue(rawBody);
 
-        if(updateObject?.passwordHash) {
-            updateObject.passwordHash = '**********';
-        }
-        
         const auditLog: TAuditLogEntry = {
             ipAddress: request.ip,
             userAgent: request.headers[RequestHeadersEnum.USER_AGENT],
             host: request.headers[RequestHeadersEnum.HOST],
-            userId: user.id!,
-            method: request.method!,
-            path: request.routeOptions.url!,
-            url: request.url!,
-            orgId: undefined,
-            contentType: contentType,
-            updateObject: updateObject,
+            userId: user.id,
+            method: request.method,
+            path: request.routeOptions?.url || cleanUrl,
+            url: request.url,
+            orgId: null,
+            contentType,
+            updateObject,
             responseStatusCode: reply?.statusCode,
             requestTimeStamp: new Date(),
             responseTimeMS: reply.elapsedTime ? Math.round(reply.elapsedTime) : 0,
@@ -43,9 +69,8 @@ export const auditTrailMiddleware = async (
             userSystemRole: user.systemRole
         };
 
-        await mongoDbRepo.createAuditLog(auditLog);
-        appLogger.info('Audit done for this request.');
+        await request.server.auditLogQueue.enqueue(auditLog);
     } catch(error) {
-        appLogger.error(error, 'Unexpected error occured in auditTrailMiddleware.');
+        appLogger.error(error, 'Unexpected error occurred in auditTrailMiddleware.');
     }
 };

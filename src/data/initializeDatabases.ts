@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import type { FastifyInstance } from 'fastify';
 import { NodeEnvEnum } from '../types/common.js';
 import { PrismaClient } from './models/prisma/generated/prisma-client-auth/index.js';
-import { redisConfig } from '../plugin/index.js';
+import { redisConfig } from '../plugin/config.js';
 import { cacheService } from '../infra/cache/CacheService.js';
 
 let authPostgresPrismaClient: PrismaClient | null = null;
@@ -14,8 +14,8 @@ export async function initializeDatabases(server: FastifyInstance): Promise<void
 
     const prismaLogs: ('query' | 'info' | 'warn' | 'error')[] =
         server.config.NODE_ENV === NodeEnvEnum.DEVELOPMENT
-        ? ['query', 'error', 'warn', 'info']
-        : ['error', 'warn'];
+            ? ['query', 'error', 'warn', 'info']
+            : ['error', 'warn'];
     if(!authPostgresPrismaClient) {
         authPostgresPrismaClient = new PrismaClient({
             log: prismaLogs,
@@ -30,30 +30,38 @@ export async function initializeDatabases(server: FastifyInstance): Promise<void
             dbName: server.config.MONGODB_NAME
         });
         server.log.info('MongoDb server connected.');
-
-        mongoose.connection.db!;
     } catch(error) {
         server.log.error(error, 'Error in initialize database function.');
         throw error;
     }
 
     try {
-        server.log.info(redisConfig, 'Redis config.');
+        server.log.info(
+            { host: redisConfig.host, port: redisConfig.port },
+            'Initializing Redis cache connection.'
+        );
         await cacheService.connect(redisConfig);
+        server.decorate('redis', cacheService.getClient());
     } catch(error) {
-        server.log.warn(error, 'Redis connection failed, Continuing without cache.');
+        server.decorate('redis', null);
+        server.log.warn(error, 'Redis connection failed, continuing without cache.');
     }
 }
 
-export function closeDatabases(server: FastifyInstance): void {
+export async function closeDatabases(server: FastifyInstance): Promise<void> {
     try {
-        mongoose.disconnect();
+        const disconnects: Promise<unknown>[] = [
+            mongoose.disconnect(),
+            cacheService.disconnect()
+        ];
 
         if(authPostgresPrismaClient) {
-            authPostgresPrismaClient.$disconnect();
+            disconnects.push(authPostgresPrismaClient.$disconnect());
+            authPostgresPrismaClient = null;
         }
 
-        server.log.info('Databse connections closed.');
+        await Promise.allSettled(disconnects);
+        server.log.info('Database and Redis connections closed.');
     } catch(error) {
         server.log.error(error, 'Error while closing databases.');
     }

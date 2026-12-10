@@ -1,3 +1,4 @@
+import type { Redis } from 'ioredis';
 import { TAny } from '../../types/common.js';
 import { ICacheRepository } from './interfaces/cacheRepo.js';
 import { RedisCacheRepository } from './RedisCacheRepo.js';
@@ -29,6 +30,10 @@ class CacheService implements ICacheRepository {
         await this.cacheRepo.delete(key);
     }
 
+    async deleteByPrefix(prefix: string): Promise<void> {
+        await this.cacheRepo.deleteByPrefix(prefix);
+    }
+
     async disconnect(): Promise<void> {
         await this.cacheRepo.disconnect();
     }
@@ -44,6 +49,22 @@ class CacheService implements ICacheRepository {
     async expire(key: string, seconds: number): Promise<void> {
         await this.cacheRepo.expire(key, seconds);
     }
-};
+
+    async pushToBuffer<T>(bufferKey: string, value: T): Promise<boolean> {
+        return this.cacheRepo.pushToBuffer<T>(bufferKey, value);
+    }
+
+    async popBatchFromBuffer<T>(bufferKey: string, count: number): Promise<T[]> {
+        return this.cacheRepo.popBatchFromBuffer<T>(bufferKey, count);
+    }
+
+    async getBufferLength(bufferKey: string): Promise<number> {
+        return this.cacheRepo.getBufferLength(bufferKey);
+    }
+
+    getClient(): Redis | null {
+        return this.cacheRepo.getClient();
+    }
+}
 
 export const cacheService = new CacheService();
