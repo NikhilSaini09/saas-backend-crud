@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:4000
-@authToken = replace_with_login_token
+@authToken = replace_with_result_accessToken
+@refreshToken = replace_with_result_refreshToken
 
 ### Health Check
 GET {{baseUrl}}/health
@@ -11,6 +12,14 @@ Content-Type: application/json
 {
     "email": "superadmin@platform.dev",
     "password": "SuperSecret123!"
+}
+
+### Refresh Access Token
+POST {{baseUrl}}/api/auth/v1/refresh
+Content-Type: application/json
+
+{
+    "refreshToken": "{{refreshToken}}"
 }
 
 ### Valid Echo Request

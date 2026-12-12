@@ -1,7 +1,7 @@
 import { SystemRoleEnum } from '../../types/common.js';
 import { TAuthUserWithPassword, TCreateRefreshTokenInput, TPrismaUser } from '../data.types.js';
 import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
-import { IAuthRepo } from './interfaces/IAuthRepo.js';
+import { IAuthRepo, TRotatedRefreshSession } from './interfaces/IAuthRepo.js';
 import { cacheService } from '../../infra/cache/CacheService.js';
 
 const SUPER_ADMIN_ID_CACHE_KEY = 'auth:super_admin_id';
@@ -112,20 +112,96 @@ export class AuthRepoPostgres implements IAuthRepo {
         });
     }
 
-    async createRefreshToken(data: TCreateRefreshTokenInput): Promise<void> {
-        await this.prismaClient.refreshToken.create({
+    async createRefreshToken(data: TCreateRefreshTokenInput): Promise<string> {
+        const created = await this.prismaClient.refreshToken.create({
             data: {
                 userId: data.userId,
                 tokenHash: data.tokenHash,
                 expiresAt: data.expiresAt
+            },
+            select: {
+                id: true
             }
+        });
+
+        return created.id;
+    }
+
+    async rotateRefreshToken(
+        oldTokenHash: string,
+        newTokenHash: string,
+        newExpiresAt: Date
+    ): Promise<TRotatedRefreshSession | null> {
+        return this.prismaClient.$transaction(async (tx) => {
+            const existing = await tx.refreshToken.findFirst({
+                where: {
+                    tokenHash: oldTokenHash,
+                    revokedAt: null,
+                    expiresAt: {
+                        gt: new Date()
+                    },
+                    user: {
+                        isActive: true
+                    }
+                },
+                select: {
+                    id: true,
+                    user: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true,
+                            systemRole: true,
+                            isActive: true,
+                            createdAt: true,
+                            updatedAt: true
+                        }
+                    }
+                }
+            });
+
+            if(!existing) {
+                return null;
+            }
+
+            const revokeResult = await tx.refreshToken.updateMany({
+                where: {
+                    id: existing.id,
+                    revokedAt: null
+                },
+                data: {
+                    revokedAt: new Date()
+                }
+            });
+
+            if(revokeResult.count === 0) {
+                return null;
+            }
+
+            const replacement = await tx.refreshToken.create({
+                data: {
+                    userId: existing.user.id,
+                    tokenHash: newTokenHash,
+                    expiresAt: newExpiresAt
+                },
+                select: {
+                    id: true
+                }
+            });
+
+            return {
+                previousSessionId: existing.id,
+                newSessionId: replacement.id,
+                user: existing.user
+            };
         });
     }
 
-    async getActiveUserByTokenHash(tokenHash: string): Promise<TPrismaUser | null> {
+    async getActiveUserAndSession(userId: string, sessionId: string): Promise<TPrismaUser | null> {
         const record = await this.prismaClient.refreshToken.findFirst({
             where: {
-                tokenHash,
+                id: sessionId,
+                userId,
                 revokedAt: null,
                 expiresAt: {
                     gt: new Date()

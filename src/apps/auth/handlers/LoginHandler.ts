@@ -1,21 +1,22 @@
-import crypto from 'crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
 import { appLogger } from '../../../logger.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import { cacheService } from '../../../infra/cache/CacheService.js';
 import {
     unauthorizedErrorResponse,
     unexpectedInternalServerErrorResponse
 } from '../../../middleware/commonResponses.js';
-import { StatusEnum, SystemRoleEnum, TUser } from '../../../types/common.js';
-import { TJwtPayload, TLoginBody } from '../auth.types.js';
+import { StatusEnum } from '../../../types/common.js';
+import { TLoginBody } from '../auth.types.js';
+import {
+    generateOpaqueRefreshToken,
+    issueEncryptedAccessToken,
+    toSafeUser
+} from '../tokenHelper.js';
 
 const loginLogger = appLogger.child({
     logPrefix: 'loginHandler'
 });
-
-const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -32,43 +33,29 @@ export const loginHandler = async (request: FastifyRequest, reply: FastifyReply)
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }
 
-        const jwtPayload: TJwtPayload = {
-            sub: user.id,
-            email: user.email,
-            systemRole: user.systemRole as SystemRoleEnum,
-            jti: crypto.randomUUID()
-        };
+        const { rawRefreshToken, refreshTokenExpiresAt } = generateOpaqueRefreshToken();
+        const refreshTokenHash = request.server.hashToken(rawRefreshToken);
 
-        const signedJwt = request.server.jwt.sign(jwtPayload, {
-            expiresIn: SESSION_TTL_SECONDS
-        });
-        const encryptedToken = request.server.encryptSessionId(signedJwt);
-        const tokenHash = request.server.hashToken(signedJwt);
-        const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
-
-        await authRepo.createRefreshToken({
+        const sessionId = await authRepo.createRefreshToken({
             userId: user.id,
-            tokenHash,
-            expiresAt
+            tokenHash: refreshTokenHash,
+            expiresAt: refreshTokenExpiresAt
         });
 
-        const safeUser: TUser = {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            systemRole: user.systemRole as SystemRoleEnum,
-            isActive: user.isActive,
-            createdAt: user.createdAt.toISOString(),
-            updatedAt: user.updatedAt.toISOString()
-        };
-
-        await cacheService.set(`auth:session:${tokenHash}`, safeUser, SESSION_TTL_SECONDS);
+        const safeUser = toSafeUser(user);
+        const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(
+            request.server,
+            safeUser,
+            sessionId
+        );
 
         return reply.status(httpConstants.HTTP_STATUS_OK).send({
             status: StatusEnum.SUCCESS,
             result: {
-                token: encryptedToken,
-                expiresAt: expiresAt.toISOString(),
+                accessToken,
+                accessTokenExpiresAt,
+                refreshToken: rawRefreshToken,
+                refreshTokenExpiresAt: refreshTokenExpiresAt.toISOString(),
                 user: safeUser
             }
         });

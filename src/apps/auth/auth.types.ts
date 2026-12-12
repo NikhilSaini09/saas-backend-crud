@@ -5,6 +5,7 @@ export type TJwtPayload = {
     sub: string;
     email: string;
     systemRole: SystemRoleEnum;
+    sid: string;
     jti: string;
     iat?: number;
     exp?: number;
@@ -23,11 +24,18 @@ export const LoginBodySchema = Type.Object({
 });
 export type TLoginBody = Static<typeof LoginBodySchema>;
 
-export const LoginResponseSchema = Type.Object({
+export const RefreshBodySchema = Type.Object({
+    refreshToken: Type.String({ minLength: 16 })
+});
+export type TRefreshBody = Static<typeof RefreshBodySchema>;
+
+export const AuthTokenResultSchema = Type.Object({
     status: Type.Enum(StatusEnum),
     result: Type.Object({
-        token: Type.String(),
-        expiresAt: Type.String(),
+        accessToken: Type.String(),
+        accessTokenExpiresAt: Type.String(),
+        refreshToken: Type.String(),
+        refreshTokenExpiresAt: Type.String(),
         user: User
     })
 });
