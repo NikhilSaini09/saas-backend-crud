@@ -1,10 +1,5 @@
-export type TIncidentReportSummary = {
-    orgId: number | null;
-    totalIncidents: number;
-    byStatus: Record<string, number>;
-    bySeverity: Record<string, number>;
-};
+import { TIncidentReportSummary } from '../../data.types.js';
 
 export interface IAdminRepo {
-    getIncidentSummaryReport(orgId?: number): Promise<TIncidentReportSummary>;
+    getIncidentSummaryReport(orgId? : number): Promise<TIncidentReportSummary>;
 }

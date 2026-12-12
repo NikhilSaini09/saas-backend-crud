@@ -1,10 +1,9 @@
 import pino, { LoggerOptions } from 'pino';
 
 const valuesToBeRedactInLogs = [
-    'clientId',
-    'dob',
+    'userId',
     'email',
-    '*.email',
+    '*/email',
     '*.*.email',
     'hashPassword',
     'passwordHash',
@@ -19,8 +18,6 @@ const valuesToBeRedactInLogs = [
     '*.*.newPassword',
     'currentPassword',
     '*.currentPassword',
-    'phoneNumber',
-    '*.phoneNumber',
     'token',
     '*.token',
     'refreshToken',

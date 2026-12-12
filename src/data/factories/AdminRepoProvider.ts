@@ -10,7 +10,7 @@ export class AdminRepoProvider {
             const adminPostgresPrismaClient = getAuthPostgresPrismaClient();
             this.instance = new AdminRepoPostgres(adminPostgresPrismaClient);
         }
-
-        return this.instance;
+            
+        return this.instance;;
     }
 }

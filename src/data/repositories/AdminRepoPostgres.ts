@@ -1,5 +1,6 @@
+import { TIncidentReportSummary } from '../data.types.js';
 import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
-import { IAdminRepo, TIncidentReportSummary } from './interfaces/IAdminRepo.js';
+import { IAdminRepo } from './interfaces/IAdminRepo.js';
 
 export class AdminRepoPostgres implements IAdminRepo {
     private prismaClient: PrismaClient;

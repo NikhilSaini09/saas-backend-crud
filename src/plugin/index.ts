@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { NodeEnvEnum } from '../types/common.js';
+import { NodeEnvEnum, SystemRoleEnum } from '../types/common.js';
 import sensible from '@fastify/sensible';
 import fastifyJwt from '@fastify/jwt';
 import cors from '@fastify/cors';
@@ -53,5 +53,22 @@ const registerPlugins = async (server: FastifyInstance) => {
         process.exit(1);
     }
 };
+
+export type TJwtPayload = {
+    sub: string;
+    email: string;
+    systemRole: SystemRoleEnum;
+    sid: string;
+    jti: string;
+    iat?: number;
+    exp?: number;
+};
+
+declare module '@fastify/jwt' {
+    interface FastifyJWT {
+        payload: TJwtPayload;
+        user: TJwtPayload;
+    }
+}
 
 export default registerPlugins;

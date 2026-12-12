@@ -1,22 +1,12 @@
-import { cacheService } from '../cache/CacheService.js';
 import { appLogger } from '../../logger.js';
+import { cacheService } from '../cache/CacheService.js';
 import { BaseQueue } from './BaseQueue.js';
-import { JobTypes } from './job.types.js';
+import { JobTypes, TBufferedBatchQueueConfig } from './job.types.js';
 
-export type TBufferedBatchQueueConfig<TItem> = {
-    queueName: JobTypes.QueueNameEnum;
-    jobType: JobTypes.JobTypeEnum;
-    bufferKey: string;
-    batchSize: number;
-    flushIntervalMs: number;
-    insertBatch: (items: TItem[]) => Promise<number>;
-    fallbackInsertOne: (item: TItem) => Promise<void>;
-};
+export class BufferedBatchQueue<T> extends BaseQueue {
+    private readonly config: TBufferedBatchQueueConfig<T>;
 
-export class BufferedBatchQueue<TItem> extends BaseQueue {
-    private readonly config: TBufferedBatchQueueConfig<TItem>;
-
-    constructor(config: TBufferedBatchQueueConfig<TItem>) {
+    constructor(config: TBufferedBatchQueueConfig<T>) {
         super(config.queueName, {
             removeOnComplete: true,
             removeOnFail: { age: 86400 }
@@ -35,10 +25,9 @@ export class BufferedBatchQueue<TItem> extends BaseQueue {
         );
     }
 
-    public async enqueue(item: TItem): Promise<void> {
+    public async enqueue(item: T): Promise<void> {
         const pushed = await cacheService.pushToBuffer(this.config.bufferKey, item);
         if(!pushed) {
-            // Fall back to direct Mongo insert if Redis buffer is unavailable.
             await this.config.fallbackInsertOne(item);
             return;
         }
@@ -54,21 +43,17 @@ export class BufferedBatchQueue<TItem> extends BaseQueue {
             await this.addJobToQueue(
                 this.config.jobType,
                 { trigger: 'threshold' } satisfies JobTypes.TFlushBatchJobData,
-                {
-                    jobId: `${this.config.jobType}:immediate`,
-                    removeOnComplete: true
-                }
+                { jobId: `${this.config.jobType}:immediate`, removeOnComplete: true }
             );
         } catch(error) {
-            appLogger.warn(
-                { error, queueName: this.config.queueName },
+            appLogger.warn({ error, queueName: this.config.queueName },
                 'Failed to enqueue immediate flush job; scheduled flush will drain buffer.'
             );
         }
     }
 
     public async flushBatch(): Promise<number> {
-        const items = await cacheService.popBatchFromBuffer<TItem>(
+        const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,
             this.config.batchSize
         );
@@ -86,7 +71,7 @@ export class BufferedBatchQueue<TItem> extends BaseQueue {
     }
 
     public async flushRemainingOnShutdown(): Promise<number> {
-        const items = await cacheService.popBatchFromBuffer<TItem>(
+        const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,
             this.config.batchSize
         );

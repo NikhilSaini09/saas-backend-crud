@@ -17,9 +17,10 @@ export class AuditRepoMongo implements IMongoRepo {
         await this.auditLogCollection.insertOne(auditLogData);
     }
 
-    async createAuditLogsBatch(auditLogsData: TAuditLogEntry[]): Promise<number> {
-        if(auditLogsData.length === 0) return 0;
-        const inserted = await this.auditLogCollection.insertMany(auditLogsData, { ordered: false });
+    async createAuditLogsBatch(auditLogData: TAuditLogEntry[]): Promise<number> {
+        if(auditLogData.length === 0) return 0;
+        const inserted = await this.auditLogCollection.insertMany(auditLogData, { ordered: false });
+
         return inserted.length;
     }
 
@@ -27,9 +28,10 @@ export class AuditRepoMongo implements IMongoRepo {
         await this.superAdminAlertCollection.insertOne(alertData);
     }
 
-    async createSuperAdminAlertsBatch(alertsData: TSuperAdminAlert[]): Promise<number> {
-        if(alertsData.length === 0) return 0;
-        const inserted = await this.superAdminAlertCollection.insertMany(alertsData, { ordered: false });
+    async createSuperAdminAlertBatch(alertData: TSuperAdminAlert[]): Promise<number> {
+        if(alertData.length === 0) return 0;
+        const inserted = await this.superAdminAlertCollection.insertMany(alertData, { ordered: false });
+
         return inserted.length;
     }
 
@@ -39,7 +41,7 @@ export class AuditRepoMongo implements IMongoRepo {
     }
 
     async countUnreadSuperAdminAlerts(orgId?: number): Promise<number> {
-        const filter = typeof orgId === 'number' ? { orgId, isRead: false } : { isRead: false };
+        const filter= typeof orgId === 'number' ? { orgId, isRead: false } : { isRead: false };
         return this.superAdminAlertCollection.countDocuments(filter);
     }
 }

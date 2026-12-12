@@ -3,24 +3,13 @@ import { TAny } from '../../types/common.js';
 import { ICacheRepository } from './interfaces/cacheRepo.js';
 import { processConfig } from '../../plugin/config.js';
 import { appLogger } from '../../logger.js';
-
-const CACHE_KEY_PREFIX = 'cache:';
-
-const ATOMIC_LPOP_BATCH_SCRIPT = `
-local items = redis.call('LRANGE', KEYS[1], 0, tonumber(ARGV[1]) - 1)
-if #items > 0 then
-    redis.call('LTRIM', KEYS[1], tonumber(ARGV[1]), -1)
-end
-return items
-`;
+import { ATOMIC_LPOP_BATCH_SCRIPT, CACHE_KEY_PREFIX } from '../../types/constants.js';
 
 export class RedisCacheRepository implements ICacheRepository {
     private redis: Redis | null = null;
     private isConnected = false;
-    private readonly retryDelayMs =
-        Number.isFinite(Number(processConfig.REDIS_RETRY_IN_MILLISECONDS)) && Number(processConfig.REDIS_RETRY_IN_MILLISECONDS) > 0
-            ? Number(processConfig.REDIS_RETRY_IN_MILLISECONDS)
-            : 2000;
+    private readonly retryDelayMs = (Number.isFinite(Number(processConfig.REDIS_RETRY_IN_MILLISECONDS)) &&
+        Number(processConfig.REDIS_RETRY_IN_MILLISECONDS) > 0) ? Number(processConfig.REDIS_RETRY_IN_MILLISECONDS) : 2000;
 
     constructor() {}
 
@@ -32,7 +21,7 @@ export class RedisCacheRepository implements ICacheRepository {
         return key.startsWith(CACHE_KEY_PREFIX) ? key : `${CACHE_KEY_PREFIX}${key}`;
     }
 
-    private calculateCacheHitRatio(data: Record<string, string>): string {
+    private calculateCacheHitRatio(data: Record<string, string>) {
         const hits = parseInt(data['keyspace_hits'] || '0', 10);
         const misses = parseInt(data['keyspace_misses'] || '0', 10);
         return hits + misses > 0 ? (hits / (hits + misses)).toFixed(2) : 'N/A';
@@ -44,10 +33,10 @@ export class RedisCacheRepository implements ICacheRepository {
 
         for(const line of lines) {
             if(line && !line.startsWith('#')) {
-                const separatorIndex = line.indexOf(':');
-                if(separatorIndex > 0) {
-                    const key = line.slice(0, separatorIndex).trim();
-                    const value = line.slice(separatorIndex + 1).trim();
+                const idx = line.indexOf(':');
+                if(idx > 0) {
+                    const key = line.slice(0, idx).trim();
+                    const value = line.slice(idx + 1).trim();
                     if(key && value) {
                         data[key] = value;
                     }
@@ -70,7 +59,7 @@ export class RedisCacheRepository implements ICacheRepository {
             memory: {
                 usedMemory: data['used_memory'],
                 peakMemory: data['used_memory_peak'],
-                fragmentationRatio: parseFloat(data['mem_fragmentation_ratio'] || '0')
+                fragmentationRadio: parseFloat(data['mem_fragmentation_ratio'] || '0')
             },
             performance: {
                 totalCommandsProcessed: parseInt(data['total_commands_processed'] || '0', 10),
@@ -104,7 +93,6 @@ export class RedisCacheRepository implements ICacheRepository {
     async connect(connectionDetails: TAny): Promise<void> {
         const { host, port, password } = connectionDetails;
         appLogger.info({ host, port, hasPassword: Boolean(password) }, 'Connecting to Redis.');
-
         this.redis = new Redis({
             host,
             port,
@@ -114,7 +102,10 @@ export class RedisCacheRepository implements ICacheRepository {
             connectTimeout: 30000
         });
 
-        this.redis.on('ready', () => {
+        this.redis.on('connect', () => {
+            console.log('Redis connected');
+        });
+        this.redis.on('ready', async () => {
             appLogger.info('Redis ready.');
             this.isConnected = true;
         });
@@ -134,6 +125,12 @@ export class RedisCacheRepository implements ICacheRepository {
         });
 
         try {
+            if(this.redis.status !== 'ready') {
+                await new Promise<void>((resolve) => {
+                    this.redis!.once('ready', resolve);
+                });
+            }
+
             await this.redis.ping();
             this.isConnected = true;
         } catch(error) {
@@ -197,7 +194,6 @@ export class RedisCacheRepository implements ICacheRepository {
     }
 
     async clearAll(): Promise<void> {
-        // Delete only cache-namespaced keys so BullMQ queues and buffers remain intact.
         await this.scanAndDelete(`${CACHE_KEY_PREFIX}*`);
     }
 
@@ -247,7 +243,8 @@ export class RedisCacheRepository implements ICacheRepository {
         try {
             const length = await this.redis.llen(bufferKey);
             return length;
-        } catch {
+        } catch(error) {
+            appLogger.warn(error, 'get buffer length failed returning 0.');
             return 0;
         }
     }

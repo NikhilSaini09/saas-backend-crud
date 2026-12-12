@@ -16,8 +16,6 @@ export const listUsers = async (_: FastifyRequest, reply: FastifyReply) => {
         return reply.status(httpConstants.HTTP_STATUS_OK).send(allUsers);
     } catch(error) {
         listUserLogger.error(error, 'Unexpected error occured in listUsersHandler');
-        return reply
-            .status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR)
-            .send(unexpectedInternalServerErrorResponse);
+        return reply.status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR).send(unexpectedInternalServerErrorResponse);
     }
 };

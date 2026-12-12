@@ -3,11 +3,7 @@ import { promisify } from 'util';
 import fp from 'fastify-plugin';
 import { appLogger } from '../logger.js';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
-
-const ALGORITHM = 'aes-256-gcm';
-const IV_LENGTH = 12;
-const SCRYPT_KEY_LENGTH = 64;
-const DEFAULT_TOKEN_MAX_AGE_MS = 15 * 60 * 1000;
+import { ALGORITHM, DEFAULT_TOKEN_MAX_AGE_MS, IV_LENGTH, SCRYPT_KEY_LENGTH } from '../types/constants.js';
 
 const scryptAsync = promisify(crypto.scrypt);
 
@@ -27,14 +23,13 @@ export const hashPassword = async (password: string): Promise<string> => {
     const salt = crypto.randomBytes(16).toString('hex');
     const derivedKey = (await scryptAsync(password, salt, SCRYPT_KEY_LENGTH)) as Buffer;
     return `scrypt:${salt}:${derivedKey.toString('hex')}`;
-};
+}
 
 export const verifyPassword = async (password: string, storedHash: string): Promise<boolean> => {
     const parts = storedHash.split(':');
     if(parts.length !== 3 || parts[0] !== 'scrypt') {
         return false;
     }
-
     const [, salt, keyHex] = parts;
     if(!salt || !keyHex) {
         return false;
@@ -47,18 +42,19 @@ export const verifyPassword = async (password: string, storedHash: string): Prom
     }
 
     return crypto.timingSafeEqual(derivedKey, expectedKey);
-};
+}
 
 const encrypt = (data: string, key: Buffer): string => {
     try {
         const iv = crypto.randomBytes(IV_LENGTH);
+
         const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
 
         let encrypted = cipher.update(data, 'utf8');
         encrypted = Buffer.concat([encrypted, cipher.final()]);
         const authTag = cipher.getAuthTag();
 
-        return `${base64UrlEncode(iv)}.${base64UrlEncode(authTag)}.${base64UrlEncode(encrypted)}`;
+        return`${base64UrlEncode(iv)}.${base64UrlEncode(authTag)}.${base64UrlEncode(encrypted)}`;
     } catch(error) {
         appLogger.error(error, 'Encryption failed');
         throw new Error('Invalid token data');
@@ -69,12 +65,12 @@ const decrypt = (token: string, key: Buffer): string => {
     try {
         const parts = token.split('.');
         if(parts.length !== 3) {
-            throw new Error('Malformed encrypted token');
+            throw new Error('Malformed encrypted token.');
         }
 
         const [ivBase64, authTagBase64, encryptedBase64] = parts;
         if(!ivBase64 || !authTagBase64 || !encryptedBase64) {
-            throw new Error('Malformed encrypted token');
+            throw new Error('Malformed encrypted token.');
         }
 
         const iv = base64UrlDecode(ivBase64);
@@ -104,14 +100,14 @@ const decryptEncryptedToken = (
     maxAgeMs: number = DEFAULT_TOKEN_MAX_AGE_MS
 ): { email: string; timestamp: number } => {
     const decrypted = decrypt(token, key);
-    const parsed = JSON.parse(decrypted) as { email?: string; timestamp?: number };
+    const parsed = JSON.parse(decrypted) as { email?: string; timestamp?: number; };
 
     if(!parsed.email || typeof parsed.timestamp !== 'number') {
-        throw new Error('Invalid decrypted payload structure');
+        throw new Error('Invalid decrypted payload structure.');
     }
 
     if(Date.now() - parsed.timestamp > maxAgeMs) {
-        throw new Error('Encrypted token expired');
+        throw new Error('Encrpted token expired');
     }
 
     return { email: parsed.email, timestamp: parsed.timestamp };
@@ -124,9 +120,7 @@ const cryptoPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.decorate('decryptSessionToken', (token: string) => decrypt(token, encryptionKey));
 
     server.decorate('generateEncryptedToken', (email: string) => generateEncryptedToken(email, encryptionKey));
-    server.decorate('decryptEncryptedToken', (token: string, maxAgeMs?: number) =>
-        decryptEncryptedToken(token, encryptionKey, maxAgeMs)
-    );
+    server.decorate('decryptEncryptedToken', (token: string, maxAgeMs?: number) => decryptEncryptedToken(token, encryptionKey, maxAgeMs));
 
     server.decorate('hashPassword', hashPassword);
     server.decorate('verifyPassword', verifyPassword);

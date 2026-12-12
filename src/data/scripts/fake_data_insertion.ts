@@ -4,9 +4,9 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { faker } from '@faker-js/faker';
 
-import { SuperAdminAlerts } from '../models/super_admin_alert.js';
 import { Runbooks } from '../models/runbook.js';
 import { AuditLogs } from '../models/audit_logs.js';
+import { SuperAdminAlerts } from '../models/super_admin_alert.js';
 import { IncidentTimelines, type ITimelineEntry } from '../models/incident_timelines.js';
 import { hashPassword, hashToken } from '../../plugin/crypto.js';
 
@@ -30,7 +30,7 @@ import { TOrgMember } from '../data.types.js';
 
 const prismaClient = new PrismaClient();
 
-const alertSources = ['DATADOG', 'SENTRY', 'PROMETHEUS'] as const;
+const alertSources = ['DATADOG', 'SENTRY', 'PROMETHEUS'];
 
 const CONFIG = {
     EXTRA_USERS: 18,
@@ -97,7 +97,7 @@ function generatePolymorphicPayload(source: string) {
 async function main() {
     const startTime = Date.now();
 
-    if(!process.env.MONGODB_URL) {
+    if(!process.env.MONGODB_URL || !process.env.MONGODB_NAME) {
         throw new Error('MONGODB_URL is missing');
     }
     await mongoose.connect(process.env.MONGODB_URL, {
@@ -121,14 +121,14 @@ async function main() {
         IncidentTimelines.deleteMany({})
     ]);
 
-    const superAdminId = crypto.randomUUID();
-    const aliceId = crypto.randomUUID();
-
     const [superAdminHash, aliceHash, ...extraUserHashes] = await Promise.all([
         hashPassword('SuperSecret123!'),
         hashPassword('Password123!'),
         ...Array.from({ length: CONFIG.EXTRA_USERS }, (_, index) => hashPassword(`Password12${index}!`))
     ]);
+
+    const superAdminId = crypto.randomUUID();
+    const aliceId = crypto.randomUUID();
 
     const users = [
         {
@@ -163,7 +163,7 @@ async function main() {
         .map((user) => ({
             userId: user.id,
             tokenHash: hashToken(
-                `refresh_${user.id}_${faker.string.alphanumeric(12)}`
+                `refresh_${user.id}_${faker.string.alphanumeric(12)}`,
             ),
             expiresAt: faker.date.soon({ days: 3 })
         }));
@@ -480,7 +480,6 @@ async function main() {
             orgId: true
         }
     });
-
     if(createdIncidents.length !== pendingTimelines.length) {
         throw new Error('Mismatch between created incidents and pending timelines.');
     }
@@ -490,6 +489,7 @@ async function main() {
         orgId: timeline.orgId,
         entries: timeline.entries
     }));
+
 
     const respoOrg = organisations.find((org) => org.slug === 'respo');
     if(!respoOrg) {
@@ -503,16 +503,13 @@ async function main() {
 
     const auditLogs = Array.from({ length: CONFIG.AUDIT_LOGS }, (_, index) => {
         const isSuperAdmin = index % 2 === 0;
+
         const targetOrg = isSuperAdmin
             ? faker.helpers.arrayElement(organisations)
             : respoOrg;
         const timestamp = faker.date.recent({ days: 14 });
-        const path = isSuperAdmin
-            ? '/api/admin/v1/orgs/:orgId/quota'
-            : '/api/services/v1/:serviceId';
-        const url = isSuperAdmin
-            ? `/api/admin/v1/orgs/${targetOrg.id}/quota`
-            : `/api/services/v1/${respoService.id}`;
+        const path = isSuperAdmin ? '/api/admin/v1/orgs/:orgId/quota' : '/api/services/v1/:serviceId';
+        const url = isSuperAdmin ? `/api/admin/v1/orgs/${targetOrg.id}/quota` : `/api/services/v1/${respoService.id}`;
 
         return {
             ipAddress: faker.internet.ipv4(),
@@ -572,8 +569,8 @@ async function main() {
     ]);
 
     console.log(`Bulk seed finished in ${Date.now() - startTime}ms:`);
-    console.log(`- PostgreSQL: ${users.length} users, ${organisations.length} organisations, ${services.length} services, ${createdIncidents.length} incidents`);
-    console.log(`- MongoDB: ${timelines.length} timelines, ${runbooks.length} runbooks, ${auditLogs.length} audit logs, ${superAdminAlerts.length} super admin alerts`);
+    console.log(`- PostgreSQL: ${users.length} users, ${organisations.length} organisations, ${services.length} services, ${createdIncidents.length} incidents.`);
+    console.log(`- MongoDB: ${timelines.length} timelines, ${runbooks.length} runbooks, ${auditLogs.length} audit logs, ${superAdminAlerts.length} super admin alerts.`);
 }
 
 main()

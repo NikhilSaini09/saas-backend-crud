@@ -1,18 +1,11 @@
-import { FastifyReply, FastifyRequest } from 'fastify';
+import { FastifyRequest, FastifyReply } from 'fastify';
 import { constants as httpConstants } from 'http2';
 import { appLogger } from '../../../logger.js';
+import { unauthorizedErrorResponse, unexpectedInternalServerErrorResponse } from '../../../middleware/commonResponses.js';
+import type { TAuthTokenResult, TLoginBody } from '../auth.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import {
-    unauthorizedErrorResponse,
-    unexpectedInternalServerErrorResponse
-} from '../../../middleware/commonResponses.js';
 import { StatusEnum } from '../../../types/common.js';
-import { TLoginBody } from '../auth.types.js';
-import {
-    generateOpaqueRefreshToken,
-    issueEncryptedAccessToken,
-    toSafeUser
-} from '../tokenHelper.js';
+import { generateRefreshToken, issueEncryptedAccessToken, toSafeUser } from '../helpers/tokenHelper.js';
 
 const loginLogger = appLogger.child({
     logPrefix: 'loginHandler'
@@ -21,8 +14,8 @@ const loginLogger = appLogger.child({
 export const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
         const { email, password } = request.body as TLoginBody;
+        
         const authRepo = AuthRepoProvider.getAuthRepo();
-
         const user = await authRepo.getUserWithPasswordByEmail(email);
         if(!user || !user.isActive || !user.passwordHash) {
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
@@ -33,36 +26,32 @@ export const loginHandler = async (request: FastifyRequest, reply: FastifyReply)
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }
 
-        const { rawRefreshToken, refreshTokenExpiresAt } = generateOpaqueRefreshToken();
-        const refreshTokenHash = request.server.hashToken(rawRefreshToken);
+        const { rawRefreshToken, refreshTokenExpiresAt } = generateRefreshToken();
+        const tokenHash = request.server.hashToken(rawRefreshToken);
 
         const sessionId = await authRepo.createRefreshToken({
             userId: user.id,
-            tokenHash: refreshTokenHash,
+            tokenHash,
             expiresAt: refreshTokenExpiresAt
         });
 
-        const safeUser = toSafeUser(user);
-        const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(
-            request.server,
-            safeUser,
-            sessionId
-        );
+        const curUser = toSafeUser(user);
+        const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(request.server, curUser, sessionId);
 
-        return reply.status(httpConstants.HTTP_STATUS_OK).send({
+        const response: TAuthTokenResult = {
             status: StatusEnum.SUCCESS,
             result: {
                 accessToken,
                 accessTokenExpiresAt,
                 refreshToken: rawRefreshToken,
                 refreshTokenExpiresAt: refreshTokenExpiresAt.toISOString(),
-                user: safeUser
+                user: curUser
             }
-        });
+        };
+
+        return reply.status(httpConstants.HTTP_STATUS_OK).send(response);
     } catch(error) {
-        loginLogger.error(error, 'Unexpected error occurred in loginHandler');
-        return reply
-            .status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR)
-            .send(unexpectedInternalServerErrorResponse);
+        loginLogger.error(error, 'Unexpected error occurred in loginHandler.');
+        return reply.status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR).send(unexpectedInternalServerErrorResponse);
     }
 };

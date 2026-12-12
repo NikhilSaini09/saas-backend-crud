@@ -1,11 +1,8 @@
 import { TSuperAdminAlert } from '../../apps/admin/admin.types.js';
 import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
+import { SUPER_ADMIN_ALERT_BATCH_SIZE, SUPER_ADMIN_ALERT_BUFFER_KEY, SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS } from '../../types/constants.js';
 import { BufferedBatchQueue } from './BufferedBatchQueue.js';
 import { JobTypes } from './job.types.js';
-
-const SUPER_ADMIN_ALERT_BUFFER_KEY = 'buffer:super_admin_alerts';
-const SUPER_ADMIN_ALERT_BATCH_SIZE = 25;
-const SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS = 3000;
 
 export class SuperAdminAlertQueue extends BufferedBatchQueue<TSuperAdminAlert> {
     constructor() {
@@ -17,7 +14,7 @@ export class SuperAdminAlertQueue extends BufferedBatchQueue<TSuperAdminAlert> {
             flushIntervalMs: SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS,
             insertBatch: async (items: TSuperAdminAlert[]) => {
                 const mongoRepo = MongoDbRepoProvider.getMongoDbRepo();
-                return mongoRepo.createSuperAdminAlertsBatch(items);
+                return mongoRepo.createSuperAdminAlertBatch(items);
             },
             fallbackInsertOne: async (item: TSuperAdminAlert) => {
                 const mongoRepo = MongoDbRepoProvider.getMongoDbRepo();

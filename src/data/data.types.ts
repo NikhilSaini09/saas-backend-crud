@@ -1,10 +1,15 @@
 import { OrgRole, SystemRole } from './models/prisma/generated/prisma-client-auth/index.js';
 
+export enum RequestHeadersEnum {
+    USER_AGENT = 'user-agent',
+    HOST = 'host'
+}
+
 export type TOrgMember = {
     userId: string;
     orgId: number;
     role: OrgRole;
-}
+};
 
 export type TPrismaUser = {
     id?: string;
@@ -33,7 +38,15 @@ export type TCreateRefreshTokenInput = {
     expiresAt: Date;
 };
 
-export enum RequestHeadersEnum {
-    USER_AGENT = 'user-agent',
-    HOST = 'host'
-}
+export type TIncidentReportSummary = {
+    orgId: number | null;
+    totalIncidents: number;
+    byStatus: Record<string, number>;
+    bySeverity: Record<string, number>;
+};
+
+export type TRotateRefreshSession = {
+    previousSessionId: string;
+    newSessionId: string;
+    user: TPrismaUser;
+};

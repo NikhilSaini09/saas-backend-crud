@@ -76,10 +76,10 @@ export enum ErrorCodeEnum {
     BAD_REQUEST = 'BAD_REQUEST'
 }
 
-export const Any = Type.Any();
-export type TAny = Static<typeof Any>;
+export const AnySchema = Type.Any();
+export type TAny = Static<typeof AnySchema>;
 
-export const User = Type.Object({
+export const UserSchema = Type.Object({
     id: Type.String(),
     name: Type.String(),
     email: Type.String(),
@@ -88,9 +88,9 @@ export const User = Type.Object({
     createdAt: Type.String(),
     updatedAt: Type.String()
 });
-export type TUser = Static<typeof User>;
+export type TUser = Static<typeof UserSchema>;
 
-export const ErrorResult = Type.Object({
+export const ErrorResultSchema = Type.Object({
     status: Type.Enum(StatusEnum),
     error: Type.Object({
         message: Type.String(),
@@ -98,4 +98,4 @@ export const ErrorResult = Type.Object({
     }),
     result: Type.Optional(Type.Null())
 });
-export type TErrorResult = Static<typeof ErrorResult>;
+export type TErrorResult = Static<typeof ErrorResultSchema>;

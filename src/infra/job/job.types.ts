@@ -22,14 +22,14 @@ export namespace JobTypes {
         PAUSED = 'paused'
     }
 
-    export const JobOptions = Type.Object({
+    export const JobOptionsSchema = Type.Object({
         jobId: Type.Optional(Type.String()),
         attempts: Type.Optional(Type.Number()),
         delay: Type.Optional(Type.Number()),
-        removeOnComplete: Type.Optional(Type.Union([Type.Boolean(), Type.Object({ age: Type.Number() })])),
-        removeOnFail: Type.Optional(Type.Union([Type.Boolean(), Type.Object({ age: Type.Number() })]))
+        removeOnComplete: Type.Optional(Type.Union([Type.Object({ age: Type.Number() }), Type.Boolean()])),
+        removeOnFail: Type.Optional(Type.Union([Type.Object({ age: Type.Number() }), Type.Boolean()]))
     });
-    export type TJobOptions = Static<typeof JobOptions>;
+    export type TJobOptions = Static<typeof JobOptionsSchema>;
 
     export type TGenerateReportJobData = {
         orgId?: number;
@@ -54,3 +54,13 @@ export namespace JobTypes {
         flushedCount: number;
     };
 }
+
+export type TBufferedBatchQueueConfig<T> = {
+    queueName: JobTypes.QueueNameEnum;
+    jobType: JobTypes.JobTypeEnum;
+    bufferKey: string;
+    batchSize: number;
+    flushIntervalMs: number;
+    insertBatch: (items: T[]) => Promise<number>;
+    fallbackInsertOne: (item: T) => Promise<void>;
+};

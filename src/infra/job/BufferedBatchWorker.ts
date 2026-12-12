@@ -2,11 +2,11 @@ import { BaseWorker } from './BaseWorker.js';
 import { BufferedBatchQueue } from './BufferedBatchQueue.js';
 import { JobTypes } from './job.types.js';
 
-export class BufferedBatchWorker<TItem> extends BaseWorker<
+export class BufferedBatchWorker<T> extends BaseWorker<
     JobTypes.TFlushBatchJobData,
     JobTypes.TFlushBatchResult
 > {
-    constructor(queueName: JobTypes.QueueNameEnum, batchQueue: BufferedBatchQueue<TItem>) {
+    constructor(queueName: JobTypes.QueueNameEnum, batchQueue: BufferedBatchQueue<T>) {
         super(
             queueName,
             async () => {

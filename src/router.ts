@@ -30,31 +30,20 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
             request.log.error(error, 'Error occurred in fastify error handler');
         }
 
-        const httpResponseCode: number = inputValidationError
-            ? httpConstants.HTTP_STATUS_BAD_REQUEST
-            : isClientError && statusCode
-                ? statusCode
-                : httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR;
+        const httpResponseCode: number = inputValidationError ? httpConstants.HTTP_STATUS_BAD_REQUEST
+            : isClientError && statusCode ? statusCode : httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR;
 
-        const errorCode = inputValidationError
-            ? ErrorCodeEnum.INPUT_VALIDATION_FAILED
-            : httpResponseCode === httpConstants.HTTP_STATUS_NOT_FOUND
-                ? ErrorCodeEnum.NOT_FOUND
-                : httpResponseCode === httpConstants.HTTP_STATUS_UNAUTHORIZED
-                    ? ErrorCodeEnum.AUTHENTICATION_FAILED
-                    : httpResponseCode === httpConstants.HTTP_STATUS_FORBIDDEN
-                        ? ErrorCodeEnum.ACCESS_DENIED
-                        : isClientError
-                            ? ErrorCodeEnum.BAD_REQUEST
-                            : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
+        const errorCode = inputValidationError ? ErrorCodeEnum.INPUT_VALIDATION_FAILED
+            : httpResponseCode === httpConstants.HTTP_STATUS_NOT_FOUND ? ErrorCodeEnum.NOT_FOUND
+                : httpResponseCode === httpConstants.HTTP_STATUS_UNAUTHORIZED ? ErrorCodeEnum.AUTHENTICATION_FAILED
+                    : httpResponseCode === httpConstants.HTTP_STATUS_FORBIDDEN ? ErrorCodeEnum.ACCESS_DENIED
+                        : isClientError ? ErrorCodeEnum.BAD_REQUEST : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
 
         const errorResponse = {
             status: StatusEnum.FAILURE,
             error: {
                 code: errorCode,
-                message: inputValidationError || isClientError
-                    ? error.message || 'Bad request'
-                    : 'Unexpected internal server error'
+                message: inputValidationError || isClientError ? error.message || 'Bad request' : 'Unexpected internal server error'
             }
         };
 

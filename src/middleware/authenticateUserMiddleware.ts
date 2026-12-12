@@ -1,18 +1,18 @@
-import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import { TUser } from '../types/common.js';
 import { unauthorizedErrorResponse } from './commonResponses.js';
 import { AuthRepoProvider } from '../data/factories/AuthRepoProvider.js';
+import { TJwtPayload } from '../plugin/index.js';
 import { cacheService } from '../infra/cache/CacheService.js';
-import { TJwtPayload } from '../apps/auth/auth.types.js';
-import { ACCESS_TOKEN_TTL_SECONDS, toSafeUser } from '../apps/auth/tokenHelper.js';
+import { ACCESS_TOKEN_TTL_SECONDS } from '../types/constants.js';
+import { toSafeUser } from '../apps/auth/helpers/tokenHelper.js';
 
 export async function authenticateUserMiddleware(request: FastifyRequest, reply: FastifyReply) {
     try {
         const authHeader = request.headers['authorization'];
-
         if(!authHeader || !authHeader.startsWith('Bearer ')) {
-            request.log.warn('Authorization Bearer header missing.');
+            request.log.error('Authorization Bearer header missing.');
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }
 
@@ -34,10 +34,10 @@ export async function authenticateUserMiddleware(request: FastifyRequest, reply:
         }
 
         const userCacheKey = `auth:user:${decoded.sub}`;
-        let authenticatedUser = await cacheService.get<TUser>(userCacheKey);
+        let authUser = await cacheService.get<TUser>(userCacheKey);
 
-        if(authenticatedUser) {
-            if(!authenticatedUser.isActive || authenticatedUser.id !== decoded.sub) {
+        if(authUser) {
+            if(!authUser.isActive || authUser.id !== decoded.sub) {
                 await cacheService.delete(userCacheKey);
                 return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
             }
@@ -48,23 +48,17 @@ export async function authenticateUserMiddleware(request: FastifyRequest, reply:
                 return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
             }
 
-            authenticatedUser = toSafeUser(dbUser);
+            authUser = toSafeUser(dbUser);
 
             const nowSeconds = Math.floor(Date.now() / 1000);
-            const remainingTtl = decoded.exp
-                ? Math.max(1, decoded.exp - nowSeconds)
-                : ACCESS_TOKEN_TTL_SECONDS;
-            await cacheService.set(userCacheKey, authenticatedUser, remainingTtl);
+            const remTtl = decoded.exp ? Math.max(1, decoded.exp - nowSeconds) : ACCESS_TOKEN_TTL_SECONDS;
+            await cacheService.set(userCacheKey, authUser, remTtl);
         }
-
-        request.curUser = authenticatedUser;
-        request.log = request.log.child({
-            userId: authenticatedUser.id,
-            path: request.routeOptions?.url || request.url,
-            url: request.url
-        });
+        
+        request.curUser = authUser;
+        request.log = request.log.child({ userId: authUser.id, path: request.routeOptions?.url || request.url, url: request.url });
     } catch(error) {
-        request.log.error(error, 'Authentication verification failed in authenticateUserMiddleware.');
-        return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
+        request.log.error(error, 'Unexpected error occurred in authenticate user middleware.');
+        return reply.status(401).send(unauthorizedErrorResponse);
     }
-}
+};

@@ -1,18 +1,10 @@
-import { SystemRoleEnum } from '../../types/common.js';
-import { TAuthUserWithPassword, TCreateRefreshTokenInput, TPrismaUser } from '../data.types.js';
-import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
-import { IAuthRepo, TRotatedRefreshSession } from './interfaces/IAuthRepo.js';
 import { cacheService } from '../../infra/cache/CacheService.js';
-
-const SUPER_ADMIN_ID_CACHE_KEY = 'auth:super_admin_id';
-const USERS_LIST_CACHE_KEY = 'routes:auth:users_list';
-const ROLE_CACHE_TTL_SECONDS = 300;
-const USERS_LIST_CACHE_TTL_SECONDS = 60;
-
-type TCachedPrismaUser = Omit<TPrismaUser, 'createdAt' | 'updatedAt'> & {
-    createdAt: string | Date;
-    updatedAt: string | Date;
-};
+import { TCachedPrismaUser } from '../../infra/cache/types/common.js';
+import { SystemRoleEnum } from '../../types/common.js';
+import { ROLE_CACHE_TTL_SECONDS, SUPER_ADMIN_ID_CACHE_KEY, USERS_LIST_CACHE_KEY, USERS_LIST_CACHE_TTL_SECONDS } from '../../types/constants.js';
+import { TAuthUserWithPassword, TCreateRefreshTokenInput, TPrismaUser, TRotateRefreshSession } from '../data.types.js';
+import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
+import { IAuthRepo } from './interfaces/IAuthRepo.js';
 
 export class AuthRepoPostgres implements IAuthRepo {
     private prismaClient: PrismaClient;
@@ -41,17 +33,10 @@ export class AuthRepoPostgres implements IAuthRepo {
         if(superAdminId) {
             await cacheService.set(SUPER_ADMIN_ID_CACHE_KEY, superAdminId, ROLE_CACHE_TTL_SECONDS);
         }
-
         return superAdminId;
     }
 
     async isUserSuperAdmin(userId: string): Promise<boolean> {
-        const cacheKey = `auth:is_super_admin:${userId}`;
-        const cached = await cacheService.get<boolean>(cacheKey);
-        if(cached !== null) {
-            return cached;
-        }
-
         const isSuperAdmin = await this.prismaClient.user.findFirst({
             where: {
                 id: userId,
@@ -62,10 +47,7 @@ export class AuthRepoPostgres implements IAuthRepo {
                 id: true
             }
         });
-
-        const result = Boolean(isSuperAdmin);
-        await cacheService.set(cacheKey, result, ROLE_CACHE_TTL_SECONDS);
-        return result;
+        return !!isSuperAdmin;
     }
 
     async listUsers(): Promise<TPrismaUser[]> {
@@ -97,7 +79,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     async getUserWithPasswordByEmail(email: string): Promise<TAuthUserWithPassword | null> {
         return this.prismaClient.user.findUnique({
             where: {
-                email: email.trim().toLowerCase()
+                email: email.trim().toLocaleLowerCase()
             },
             select: {
                 id: true,
@@ -127,11 +109,32 @@ export class AuthRepoPostgres implements IAuthRepo {
         return created.id;
     }
 
-    async rotateRefreshToken(
-        oldTokenHash: string,
-        newTokenHash: string,
-        newExpiresAt: Date
-    ): Promise<TRotatedRefreshSession | null> {
+    async verifyEmailAndTokenHash(email: string, tokenHash: string): Promise<boolean> {
+        const uId = await this.prismaClient.user.findFirst({
+            where: {
+                email
+            },
+            select: {
+                id: true
+            }
+        });
+        if(!uId) {
+            return false;
+        }
+
+        const user = await this.prismaClient.refreshToken.findFirst({
+            where: {
+                userId: uId.id,
+                tokenHash
+            },
+            select: {
+                id: true
+            }
+        });
+        return !!user;
+    }
+
+    async rotateRefreshToken(oldTokenHash: string, newTokenHash: string, newExpiresAt: Date): Promise<TRotateRefreshSession | null> {
         return this.prismaClient.$transaction(async (tx) => {
             const existing = await tx.refreshToken.findFirst({
                 where: {
@@ -178,7 +181,7 @@ export class AuthRepoPostgres implements IAuthRepo {
                 return null;
             }
 
-            const replacement = await tx.refreshToken.create({
+            const newEntry = await tx.refreshToken.create({
                 data: {
                     userId: existing.user.id,
                     tokenHash: newTokenHash,
@@ -191,7 +194,7 @@ export class AuthRepoPostgres implements IAuthRepo {
 
             return {
                 previousSessionId: existing.id,
-                newSessionId: replacement.id,
+                newSessionId: newEntry.id,
                 user: existing.user
             };
         });

@@ -39,11 +39,7 @@ export class BaseQueue {
         return this.queue.getJob(jobId);
     }
 
-    public addJobToQueue(
-        jobType: JobTypes.JobTypeEnum,
-        jobData: TAny,
-        jobOptions?: JobTypes.TJobOptions
-    ) {
+    public addJobToQueue(jobType: JobTypes.JobTypeEnum, jobData: TAny, jobOptions?: JobTypes.TJobOptions) {
         return this.queue.add(jobType, jobData, jobOptions);
     }
 

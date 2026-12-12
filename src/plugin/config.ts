@@ -2,7 +2,7 @@ import fp from 'fastify-plugin';
 import { Ajv } from 'ajv';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Type, Static } from 'typebox';
-import type { Redis } from 'ioredis';
+import { type Redis }  from 'ioredis';
 import { NodeEnvEnum, TUser } from '../types/common.js';
 
 const ajv = new Ajv({
@@ -32,10 +32,8 @@ const ConfigSchema = Type.Object(
         additionalProperties: false
     }
 );
-type TConfigSchema = Static<typeof ConfigSchema>;
+type TConfig = Static<typeof ConfigSchema>;
 
-// Validate a shallow copy so AJV's removeAdditional strips non-config vars from
-// processConfig without deleting PATH, HOME, or runtime vars from process.env.
 const envSnapshot: Record<string, unknown> = { ...process.env };
 const validate = ajv.compile(ConfigSchema);
 const valid = validate(envSnapshot);
@@ -43,8 +41,7 @@ const valid = validate(envSnapshot);
 if(!valid) {
     throw new Error(`Config Validation failed - ${JSON.stringify(validate.errors, null, 2)}`);
 }
-
-export const processConfig: TConfigSchema = envSnapshot as TConfigSchema;
+export const processConfig: TConfig = envSnapshot as TConfig;
 
 export const redisConfig = {
     host: processConfig.REDIS_HOST || 'redis',
@@ -54,7 +51,7 @@ export const redisConfig = {
 
 export const bullmqRedisConfig = {
     ...redisConfig,
-    maxRetriesPerRequest: null
+    MaxRetriesPerRequestError: null
 };
 
 const configPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
@@ -63,7 +60,7 @@ const configPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
 
 declare module 'fastify' {
     interface FastifyInstance {
-        config: TConfigSchema;
+        config: TConfig;
         redis: Redis | null;
     }
 

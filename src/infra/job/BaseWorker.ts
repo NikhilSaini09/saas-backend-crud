@@ -1,9 +1,9 @@
 import { Job, Processor, Worker, WorkerOptions } from 'bullmq';
+import { JobTypes } from './job.types.js';
 import { bullmqRedisConfig } from '../../plugin/config.js';
 import { appLogger } from '../../logger.js';
-import { JobTypes } from './job.types.js';
 
-export class BaseWorker<TData = unknown, TResult = unknown> {
+export class BaseWorker<TData, TResult> {
     protected worker: Worker<TData, TResult>;
 
     constructor(

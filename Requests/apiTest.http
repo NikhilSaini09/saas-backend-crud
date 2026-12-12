@@ -1,25 +1,26 @@
 @baseUrl = http://localhost:4000
-@authToken = replace_with_result_accessToken
-@refreshToken = replace_with_result_refreshToken
+@authToken = "Cy0HoqFI3p2T1YmE.jmosD4o1hUAtLVKJVZpBmw.0P3isLC-KfU0GV2oBcpJRkq2ggMLuTLmk-_E5nGBoadcmXzgZffB8ywo1-0JhRYtMxr4tIuyMd5v3Im1l-2ckpgrkzKV2nFXdvV4bxxB8QwZ6zL4WizDJVfBr_IJDL5w54niKDI-fZXlKsGmRJA4QhKJRrcHihoyfgNa7YgFfOYIvNJdRSsGIGUGMgwh_r76JyUt-S_2lWlnmNTUw7pR40dV0r1xpjjL9AdAZvqGwnJp9eKO1e12UzqttOpr3b9bsrT4hdVQsEBkkj9_gwa5tB4yXstJdertdqzrFimsAjQXUZ4xlsIamBecdOkPex2jXGgAfidgqOC-SktgJiNpPLLYWDSq9QwTJ5d8sNrMwD1XnewqKqGR705rpPVXaMGy-QFGxGEPjV5BLade4e1gjpuR6IQtxu5ofzwA_K8ewYReBDneeWKAA3_xWFdmQzKVaB33BApnb5xuK4eEvCG_8O-AieLVRSoecjDkqdjOfxzyzFsi3igPl5i5aDKXqw6djyQuZtA"
+@refreshToken = "d07da97942856930d80672dafdb609bc24f452943cdb32d968ccdf15d58515bd5d63acf38ca970ba5f42ed57d5b5853b"
 
 ### Health Check
 GET {{baseUrl}}/health
 
-### Login (Super Admin seeded by db:fakeData)
+### Refresh Access token
+POST {{baseUrl}}/api/auth/v1/refresh-token/
+Content-Type: application/json
+
+{
+   "refreshToken": "{{refreshToken}}"
+}
+
+
+### Login
 POST {{baseUrl}}/api/auth/v1/login
 Content-Type: application/json
 
 {
     "email": "superadmin@platform.dev",
     "password": "SuperSecret123!"
-}
-
-### Refresh Access Token
-POST {{baseUrl}}/api/auth/v1/refresh
-Content-Type: application/json
-
-{
-    "refreshToken": "{{refreshToken}}"
 }
 
 ### Valid Echo Request
@@ -32,6 +33,7 @@ Authorization: Bearer {{authToken}}
     "count": 2
 }
 
+
 ### Validation Error Check
 POST {{baseUrl}}/api/echo
 Content-Type: application/json
@@ -40,6 +42,7 @@ Authorization: Bearer {{authToken}}
 {
     "message": ""
 }
+
 
 ### GET all users
 GET {{baseUrl}}/api/auth/v1/

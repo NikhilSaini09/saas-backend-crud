@@ -1,11 +1,8 @@
-import { TAuditLogEntry } from '../../apps/admin/admin.types.js';
-import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
 import { BufferedBatchQueue } from './BufferedBatchQueue.js';
 import { JobTypes } from './job.types.js';
-
-const AUDIT_LOG_BUFFER_KEY = 'buffer:audit_logs';
-const AUDIT_LOG_BATCH_SIZE = 100;
-const AUDIT_LOG_FLUSH_INTERVAL_MS = 5000;
+import { TAuditLogEntry } from '../../apps/admin/admin.types.js';
+import { AUDIT_LOG_BATCH_SIZE, AUDIT_LOG_BUFFER_KEY, AUDIT_LOG_FLUSH_INTERVAL_MS } from '../../types/constants.js';
+import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
 
 export class AuditLogQueue extends BufferedBatchQueue<TAuditLogEntry> {
     constructor() {

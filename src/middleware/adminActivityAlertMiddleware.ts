@@ -1,9 +1,7 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { appLogger } from '../logger.js';
-import { SeverityEnum, SuperAdminAlertTypeEnum, SystemRoleEnum } from '../types/common.js';
 import { TSuperAdminAlert } from '../apps/admin/admin.types.js';
-
-type TRouteParams = Record<string, string | undefined>;
+import { SeverityEnum, SuperAdminAlertTypeEnum } from '../types/common.js';
 
 export const adminActivityAlertMiddleware = async (
     request: FastifyRequest,
@@ -15,9 +13,9 @@ export const adminActivityAlertMiddleware = async (
         }
 
         const actorUserEmail = request.curUser.email;
-        const actorSystemRole = request.curUser.systemRole as SystemRoleEnum;
+        const actorSystemRole = request.curUser.systemRole;
         const ip = request.ip;
-        const params = (request.params || {}) as TRouteParams;
+        const params = (request.params || {}) as Record<string, string | undefined>;
         const parsedOrgId = params.orgId ? Number(params.orgId) : NaN;
         const orgId: number | null = Number.isFinite(parsedOrgId) ? parsedOrgId : null;
 
@@ -73,7 +71,6 @@ export const adminActivityAlertMiddleware = async (
                 severity = SeverityEnum.SEV2;
                 targetResource = { type: 'INCIDENT', id: String(params.incidentId ?? '') };
                 summary = `Incident ${params.incidentId ?? 'unknown'} force-closed by ${actorUserEmail}`;
-                break;
             default:
                 return;
         }

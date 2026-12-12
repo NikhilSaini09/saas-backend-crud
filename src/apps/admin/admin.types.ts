@@ -1,7 +1,7 @@
 import { Type, Static } from 'typebox';
 import { SeverityEnum, SuperAdminAlertTypeEnum, SystemRoleEnum } from '../../types/common.js';
 
-export const AuditLogEntry = Type.Object({
+export const AuditLogEntrySchema = Type.Object({
     _id: Type.Optional(Type.String()),
     ipAddress: Type.String(),
     userAgent: Type.Optional(Type.String()),
@@ -20,7 +20,7 @@ export const AuditLogEntry = Type.Object({
     userEmail: Type.String(),
     userSystemRole: Type.String()
 });
-export type TAuditLogEntry = Static<typeof AuditLogEntry>;
+export type TAuditLogEntry = Static<typeof AuditLogEntrySchema>;
 
 export const SuperAdminAlertSchema = Type.Object({
     _id: Type.Optional(Type.String()),

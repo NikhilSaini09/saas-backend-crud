@@ -1,12 +1,10 @@
 import crypto from 'crypto';
+import { TPrismaUser } from '../../../data/data.types.js';
+import { SystemRoleEnum, TUser } from '../../../types/common.js';
+import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from '../../../types/constants.js';
 import { FastifyInstance } from 'fastify';
-import { TPrismaUser } from '../../data/data.types.js';
-import { cacheService } from '../../infra/cache/CacheService.js';
-import { SystemRoleEnum, TUser } from '../../types/common.js';
-import { TJwtPayload } from './auth.types.js';
-
-export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+import { TJwtPayload } from '../../../plugin/index.js';
+import { cacheService } from '../../../infra/cache/CacheService.js';
 
 export const toSafeUser = (user: TPrismaUser): TUser => ({
     id: user.id!,
@@ -18,7 +16,7 @@ export const toSafeUser = (user: TPrismaUser): TUser => ({
     updatedAt: user.updatedAt.toISOString()
 });
 
-export const generateOpaqueRefreshToken = (): {
+export const generateRefreshToken = (): {
     rawRefreshToken: string;
     refreshTokenExpiresAt: Date;
 } => ({
@@ -30,7 +28,7 @@ export const issueEncryptedAccessToken = async (
     server: FastifyInstance,
     user: TUser,
     refreshSessionId: string
-): Promise<{ accessToken: string; accessTokenExpiresAt: string }> => {
+): Promise<{ accessToken: string, accessTokenExpiresAt: string }> => {
     const jwtPayload: TJwtPayload = {
         sub: user.id,
         email: user.email,

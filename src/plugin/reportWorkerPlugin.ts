@@ -1,10 +1,10 @@
 import fp from 'fastify-plugin';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { ReportJobQueue } from '../infra/job/ReportJobQueue.js';
-import { ReportWorker } from '../infra/job/ReportWorker.js';
 import { AuditLogQueue } from '../infra/job/AuditLogQueue.js';
-import { AuditLogWorker } from '../infra/job/AuditLogWorker.js';
 import { SuperAdminAlertQueue } from '../infra/job/SuperAdminAlertQueue.js';
+import { ReportWorker } from '../infra/job/ReportWorker.js';
+import { AuditLogWorker } from '../infra/job/AuditLogWorker.js';
 import { SuperAdminAlertWorker } from '../infra/job/SuperAdminAlertWorker.js';
 
 const reportWorkerPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
@@ -30,9 +30,9 @@ const reportWorkerPlugin: FastifyPluginAsync = async (server: FastifyInstance) =
     server.decorate('superAdminAlertQueue', superAdminAlertQueue);
     server.log.info('BullMQ queues, workers, and batch flush schedulers started.');
 
-    server.addHook('onClose', async (instance: FastifyInstance) => {
-        instance.log.info('Flushing Redis buffers and closing BullMQ workers and queues.');
-
+    server.addHook('onClose', async (server: FastifyInstance) => {
+        server.log.info('Flushing Redis buffers and closing BullMQ workers and queues.');
+        
         await Promise.allSettled([
             auditLogQueue.flushRemainingOnShutdown(),
             superAdminAlertQueue.flushRemainingOnShutdown()
@@ -45,9 +45,9 @@ const reportWorkerPlugin: FastifyPluginAsync = async (server: FastifyInstance) =
         ]);
 
         await Promise.allSettled([
-            instance.reportJobQueue.close(),
-            instance.auditLogQueue.close(),
-            instance.superAdminAlertQueue.close()
+            server.reportJobQueue.close(),
+            server.auditLogQueue.close(),
+            server.superAdminAlertQueue.close()
         ]);
     });
 };

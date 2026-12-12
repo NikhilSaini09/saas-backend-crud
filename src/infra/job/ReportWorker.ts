@@ -1,11 +1,10 @@
 import { Job } from 'bullmq';
+import { BaseWorker } from './BaseWorker.js';
+import { JobTypes } from './job.types.js';
 import { AdminRepoProvider } from '../../data/factories/AdminRepoProvider.js';
 import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
 import { cacheService } from '../cache/CacheService.js';
-import { BaseWorker } from './BaseWorker.js';
-import { JobTypes } from './job.types.js';
-
-const REPORT_CACHE_TTL_SECONDS = 120;
+import { REPORT_CACHE_TTL_SECONDS } from '../../types/constants.js';
 
 export class ReportWorker extends BaseWorker<
     JobTypes.TGenerateReportJobData,
