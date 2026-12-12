@@ -4,15 +4,17 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { faker } from '@faker-js/faker';
 
-import { SuperAdminAlerts } from '../models/super_admin_alert.js';
 import { Runbooks } from '../models/runbook.js';
 import { AuditLogs } from '../models/audit_logs.js';
-import { IncidentTimelines, type ItimelineEntry } from '../models/indicent_timelines.js';
+import { SuperAdminAlerts } from '../models/super_admin_alert.js';
+import { IncidentTimelines, type ITimelineEntry } from '../models/incident_timelines.js';
+import { hashPassword, hashToken } from '../../plugin/crypto.js';
 
 import {
     IncidentEventTypeEnum,
-    OrgRoleEnum,
     RunbookStepTypeEnum,
+    SeverityEnum,
+    SuperAdminAlertTypeEnum,
     SystemRoleEnum
 } from '../../types/common.js';
 
@@ -28,15 +30,15 @@ import { TOrgMember } from '../data.types.js';
 
 const prismaClient = new PrismaClient();
 
-const hashValue = (value: string) =>
-    crypto.createHash('sha256').update(value).digest('hex');
+const alertSources = ['DATADOG', 'SENTRY', 'PROMETHEUS'];
 
 const CONFIG = {
     EXTRA_USERS: 18,
     ORGS: 5,
     SERVICES_PER_ORG: 4,
     INCIDENTS_PER_SERVICE: 5,
-    AUDIT_LOGS: 30
+    AUDIT_LOGS: 30,
+    SUPER_ADMIN_ALERTS: 10
 };
 
 function generatePolymorphicPayload(source: string) {
@@ -90,15 +92,17 @@ function generatePolymorphicPayload(source: string) {
                 environment: 'production'
             };
     }
-};
+}
 
 async function main() {
     const startTime = Date.now();
 
-    if(!process.env.MONGODB_URL) {
+    if(!process.env.MONGODB_URL || !process.env.MONGODB_NAME) {
         throw new Error('MONGODB_URL is missing');
     }
-    await mongoose.connect(process.env.MONGODB_URL);
+    await mongoose.connect(process.env.MONGODB_URL, {
+        dbName: process.env.MONGODB_NAME
+    });
     await prismaClient.$connect();
 
     console.log('Cleaning existing data...');
@@ -114,7 +118,13 @@ async function main() {
         SuperAdminAlerts.deleteMany({}),
         Runbooks.deleteMany({}),
         AuditLogs.deleteMany({}),
-        IncidentTimelines.deleteMany({}),
+        IncidentTimelines.deleteMany({})
+    ]);
+
+    const [superAdminHash, aliceHash, ...extraUserHashes] = await Promise.all([
+        hashPassword('SuperSecret123!'),
+        hashPassword('Password123!'),
+        ...Array.from({ length: CONFIG.EXTRA_USERS }, (_, index) => hashPassword(`Password12${index}!`))
     ]);
 
     const superAdminId = crypto.randomUUID();
@@ -125,7 +135,7 @@ async function main() {
             id: superAdminId,
             name: 'Platform Super Admin',
             email: 'superadmin@platform.dev',
-            passwordHash: hashValue('SuperSecret123!'),
+            passwordHash: superAdminHash,
             systemRole: SystemRole.SUPER_ADMIN,
             isActive: true
         },
@@ -133,7 +143,7 @@ async function main() {
             id: aliceId,
             name: 'Alice Sharma',
             email: 'alice@respo.dev',
-            passwordHash: hashValue('Password123!'),
+            passwordHash: aliceHash,
             systemRole: SystemRole.USER,
             isActive: true
         },
@@ -141,19 +151,18 @@ async function main() {
             id: crypto.randomUUID(),
             name: faker.person.fullName(),
             email: `user${index + 1}@example.test`,
-            passwordHash: hashValue(`Password12${index}!`),
+            passwordHash: extraUserHashes[index],
             systemRole: SystemRole.USER,
             isActive: faker.datatype.boolean({ probability: 0.9 })
         }))
     ];
 
-    
     const regularUsers = users.filter((user) => user.systemRole === SystemRole.USER);
     const refreshTokens = regularUsers
         .slice(0, Math.ceil(regularUsers.length / 2))
         .map((user) => ({
             userId: user.id,
-            tokenHash: hashValue(
+            tokenHash: hashToken(
                 `refresh_${user.id}_${faker.string.alphanumeric(12)}`,
             ),
             expiresAt: faker.date.soon({ days: 3 })
@@ -298,7 +307,6 @@ async function main() {
     await prismaClient.onCallSchedule.createMany({ data: schedules });
 
     const runbooks = [];
-    const rawAlerts = [];
     const incidentData = [];
     const pendingTimelines = [];
 
@@ -354,7 +362,6 @@ async function main() {
         });
 
         for(let index = 0; index < CONFIG.INCIDENTS_PER_SERVICE; index++) {
-            const mongoAlertId = new mongoose.Types.ObjectId();
             const source = faker.helpers.arrayElement(alertSources);
             const fingerprint = `${service.slug}:${faker.helpers.arrayElement([
                 'db-timeout',
@@ -374,28 +381,17 @@ async function main() {
             const triggeredAt = faker.date.recent({ days: 7 });
 
             const acknowledgedAt = status !== IncidentStatus.TRIGGERED
-                    ? new Date(triggeredAt.getTime() + faker.number.int({ min: 2, max: 20 }) * 60 * 1000)
-                    : null;
+                ? new Date(triggeredAt.getTime() + faker.number.int({ min: 2, max: 20 }) * 60 * 1000)
+                : null;
 
             const resolvedAt = status === IncidentStatus.RESOLVED && acknowledgedAt
-                    ? new Date(acknowledgedAt.getTime() + faker.number.int({ min: 10, max: 90 }) * 60 * 1000)
-                    : null;
-
-            rawAlerts.push({
-                _id: mongoAlertId,
-                orgId: org.id,
-                serviceSlug: service.slug,
-                source,
-                fingerprint,
-                rawPayload: generatePolymorphicPayload(source),
-                ingestedAt: triggeredAt
-            });
+                ? new Date(acknowledgedAt.getTime() + faker.number.int({ min: 10, max: 90 }) * 60 * 1000)
+                : null;
 
             incidentData.push({
                 orgId: org.id,
                 serviceId: service.id,
                 assigneeId: primaryUser.id,
-                mongoAlertId: mongoAlertId.toString(),
                 fingerprint,
                 title: `${source} alert on ${service.name}: ${faker.hacker.phrase()}`,
                 severity: faker.helpers.arrayElement([
@@ -410,13 +406,14 @@ async function main() {
                 resolvedAt
             });
 
-            const entries: ItimelineEntry[] = [
+            const entries: ITimelineEntry[] = [
                 {
                     type: IncidentEventTypeEnum.TRIGGERED,
                     actorUserId: null,
                     message: `Incident triggered via ${source}. Assigned to ${primaryUser.name}.`,
                     metadata: {
-                        rawAlertId: mongoAlertId.toString()
+                        source,
+                        rawPayload: generatePolymorphicPayload(source)
                     },
                     createdAt: triggeredAt,
                     updatedAt: triggeredAt
@@ -470,115 +467,110 @@ async function main() {
             }
 
             pendingTimelines.push({
-                mongoAlertId: mongoAlertId.toString(),
                 orgId: org.id,
                 entries
             });
         }
     }
 
-    await prismaClient.incident.createMany({ data: incidentData });
-
-    const createdIncidents = await prismaClient.incident.findMany({
-        where: {
-            mongoAlertId: {
-                in: incidentData.map((incident) => incident.mongoAlertId)
-            }
-        },
+    const createdIncidents = await prismaClient.incident.createManyAndReturn({
+        data: incidentData,
         select: {
             id: true,
-            mongoAlertId: true
+            orgId: true
         }
     });
+    if(createdIncidents.length !== pendingTimelines.length) {
+        throw new Error('Mismatch between created incidents and pending timelines.');
+    }
 
-    const incidentIdByAlertId = new Map(
-        createdIncidents.map((incident) => [
-            incident.mongoAlertId,
-            incident.id
-        ])
-    );
-
-    const timelines = pendingTimelines.map((timeline) => {
-        const incidentId = incidentIdByAlertId.get(timeline.mongoAlertId);
-
-        if(incidentId === undefined) {
-            throw new Error(`Incident not found for alert ${timeline.mongoAlertId}`);
-        }
-
-        return {
-            incidentId,
-            orgId: timeline.orgId,
-            entries: timeline.entries
-        };
-    });
+    const timelines = pendingTimelines.map((timeline, index) => ({
+        incidentId: createdIncidents[index].id,
+        orgId: timeline.orgId,
+        entries: timeline.entries
+    }));
 
 
-    const auditLogs = [];
     const respoOrg = organisations.find((org) => org.slug === 'respo');
     if(!respoOrg) {
         throw new Error('Respo organisation not found');
     }
 
-    const RespoService = services.find((service) => service.orgId === respoOrg.id);
-    if(!RespoService) {
+    const respoService = services.find((service) => service.orgId === respoOrg.id);
+    if(!respoService) {
         throw new Error('Respo service not found');
     }
 
-    for(let index = 0; index < CONFIG.AUDIT_LOGS; index++) {
+    const auditLogs = Array.from({ length: CONFIG.AUDIT_LOGS }, (_, index) => {
         const isSuperAdmin = index % 2 === 0;
 
         const targetOrg = isSuperAdmin
             ? faker.helpers.arrayElement(organisations)
             : respoOrg;
+        const timestamp = faker.date.recent({ days: 14 });
+        const path = isSuperAdmin ? '/api/admin/v1/orgs/:orgId/quota' : '/api/services/v1/:serviceId';
+        const url = isSuperAdmin ? `/api/admin/v1/orgs/${targetOrg.id}/quota` : `/api/services/v1/${respoService.id}`;
 
-        auditLogs.push({
+        return {
+            ipAddress: faker.internet.ipv4(),
+            userAgent: 'VSCode-REST-Client',
+            host: 'localhost:4000',
+            userId: isSuperAdmin ? superAdminId : aliceId,
+            method: 'PATCH',
+            path,
+            url,
             orgId: targetOrg.id,
-            actorUserId: isSuperAdmin ? superAdminId : aliceId,
-            actorSystemRole: isSuperAdmin
-                ? SystemRoleEnum.SUPER_ADMIN
-                : SystemRoleEnum.USER,
-            actorOrgRole: isSuperAdmin ? null : OrgRoleEnum.OWNER,
-            action: isSuperAdmin
-                ? 'ORG_QUOTA_UPDATED'
-                : 'SERVICE_SLA_UPDATED',
-            targetResource: isSuperAdmin
-                ? {
-                      type: 'ORGANIZATION',
-                      id: String(targetOrg.id),
-                  }
-                : {
-                      type: 'SERVICE',
-                      id: String(RespoService.id),
-                  },
-            diff: isSuperAdmin
-                ? {
-                      before: { monthlyAlertQuota: 1000 },
-                      after: {
-                          monthlyAlertQuota: targetOrg.monthlyAlertQuota,
-                      },
-                  }
-                : {
-                      before: { slaResponseMins: 30 },
-                      after: { slaResponseMins: 15 },
-                  },
-            requestContext: {
-                id: crypto.randomUUID(),
-                userAgent: 'VSCode-REST-Client',
-            },
+            contentType: 'application/json',
+            updateObject: isSuperAdmin
+                ? { monthlyAlertQuota: targetOrg.monthlyAlertQuota }
+                : { slaResponseMins: 15 },
+            responseStatusCode: 200,
+            requestTimeStamp: timestamp,
+            responseTimeMS: faker.number.int({ min: 8, max: 140 }),
+            userName: isSuperAdmin ? 'Platform Super Admin' : 'Alice Sharma',
+            userEmail: isSuperAdmin ? 'superadmin@platform.dev' : 'alice@respo.dev',
+            userSystemRole: isSuperAdmin ? SystemRoleEnum.SUPER_ADMIN : SystemRoleEnum.USER,
+            createdAt: timestamp
+        };
+    });
+
+    const superAdminAlerts = Array.from({ length: CONFIG.SUPER_ADMIN_ALERTS }, (_, index) => {
+        const targetOrg = faker.helpers.arrayElement(organisations);
+        const isQuotaEvent = index % 2 === 0;
+
+        return {
+            eventType: isQuotaEvent
+                ? SuperAdminAlertTypeEnum.ORG_QUOTA_CHANGED
+                : SuperAdminAlertTypeEnum.SERVICE_DELETED,
+            severity: isQuotaEvent ? SeverityEnum.SEV3 : SeverityEnum.SEV2,
+            actorUserEmail: 'superadmin@platform.dev',
+            actorSystemRole: SystemRoleEnum.SUPER_ADMIN,
+            orgId: targetOrg.id,
+            targetResource: isQuotaEvent
+                ? { type: 'ORGANIZATION', id: String(targetOrg.id) }
+                : { type: 'SERVICE', id: String(respoService.id) },
+            summary: isQuotaEvent
+                ? `Updated quota for ${targetOrg.name}`
+                : `Deleted service ${respoService.name}`,
+            diff: isQuotaEvent
+                ? { before: { monthlyAlertQuota: 1000 }, after: { monthlyAlertQuota: targetOrg.monthlyAlertQuota } }
+                : { before: { serviceId: respoService.id }, after: null },
+            ip: faker.internet.ipv4(),
+            isRead: faker.datatype.boolean({ probability: 0.3 }),
             createdAt: faker.date.recent({ days: 14 })
-        });
-    }
+        };
+    });
 
     await Promise.all([
-        Alerts.insertMany(rawAlerts),
         Runbooks.insertMany(runbooks),
         IncidentTimelines.insertMany(timelines),
-        AuditLogs.insertMany(auditLogs)
+        AuditLogs.insertMany(auditLogs),
+        SuperAdminAlerts.insertMany(superAdminAlerts)
     ]);
 
     console.log(`Bulk seed finished in ${Date.now() - startTime}ms:`);
-    console.log(`- PostgreSQL: ${users.length} users, ${organisations.length} organisations, ${services.length} services, ${incidentData.length} incidents`);
-    console.log(`- MongoDB: ${rawAlerts.length} alerts, ${timelines.length} timelines, ${runbooks.length} runbooks, ${auditLogs.length} audit logs`);
+    console.log(`- PostgreSQL: ${users.length} users, ${organisations.length} organisations, ${services.length} services, ${createdIncidents.length} incidents.`);
+    console.log(`- MongoDB: ${timelines.length} timelines, ${runbooks.length} runbooks, ${auditLogs.length} audit logs, ${superAdminAlerts.length} super admin alerts.`);
 }
 
 main()

@@ -2,9 +2,13 @@ import { AuditRepoMongo } from '../repositories/AuditRepoMongo.js';
 import { IMongoRepo } from '../repositories/interfaces/IMongoRepo.js';
 
 export class MongoDbRepoProvider {
-    static getMongoDbRepo(): IMongoRepo {
-        const mongoDbRepo: IMongoRepo = new AuditRepoMongo();
+    private static instance: IMongoRepo | null = null;
 
-        return mongoDbRepo;
+    static getMongoDbRepo(): IMongoRepo {
+        if(!this.instance) {
+            this.instance = new AuditRepoMongo();
+        }
+
+        return this.instance;
     }
-};
+}

@@ -7,9 +7,15 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 export const bullBoardPlugin = async (server: FastifyInstance) => {
     const serverAdapter = new FastifyAdapter();
     const reportQueue = server.reportJobQueue.getQueue();
+    const auditLogQueue = server.auditLogQueue.getQueue();
+    const superAdminAlertQueue = server.superAdminAlertQueue.getQueue();
 
     createBullBoard({
-        queues: [new BullMQAdapter(reportQueue)],
+        queues: [
+            new BullMQAdapter(reportQueue),
+            new BullMQAdapter(auditLogQueue),
+            new BullMQAdapter(superAdminAlertQueue)
+        ],
         serverAdapter
     });
 

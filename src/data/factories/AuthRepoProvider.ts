@@ -3,10 +3,14 @@ import { AuthRepoPostgres } from '../repositories/AuthRepoPostgres.js';
 import { IAuthRepo } from '../repositories/interfaces/IAuthRepo.js';
 
 export class AuthRepoProvider {
-    static getAuthRepo(): IAuthRepo {
-        const authPostgresPrismaClient = getAuthPostgresPrismaClient();
-        const authRepo: IAuthRepo = new AuthRepoPostgres(authPostgresPrismaClient);
+    private static instance: IAuthRepo | null = null;
 
-        return authRepo;
+    static getAuthRepo(): IAuthRepo {
+        if(!this.instance) {
+            const authPostgresPrismaClient = getAuthPostgresPrismaClient();
+            this.instance = new AuthRepoPostgres(authPostgresPrismaClient);
+        }
+
+        return this.instance;
     }
-};
+}
