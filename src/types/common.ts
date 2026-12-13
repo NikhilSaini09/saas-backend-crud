@@ -1,12 +1,16 @@
 import { Type, Static } from 'typebox';
 
-export const Any = Type.Any();
-export type TAny = Static<typeof Any>;
-
 export enum NodeEnvEnum {
     DEVELOPMENT = 'development',
     STAGING = 'staging',
     PRODUCTION = 'production'
+}
+
+export enum AccessLevelEnum {
+    CREATE = 'create',
+    READ = 'read',
+    UPDATE = 'update',
+    DELETE = 'delete'
 }
 
 export enum StatusEnum {
@@ -51,9 +55,13 @@ export enum RunbookStepTypeEnum {
     MANUAL_APPROVAL = 'MANUAL_APPROVAL'
 }
 
-export enum AlertSourcesEnum {
-    DATADOG = 'DATADOG',
-    SENTRY = 'SENTRY'
+export enum SuperAdminAlertTypeEnum {
+    ORG_QUOTA_CHANGED = 'ORG_QUOTA_CHANGED',
+    ORG_SUSPENDED = 'ORG_SUSPENDED',
+    USER_DEACTIVATED = 'USER_DEACTIVATED',
+    ROLE_ESCALATED = 'ROLE_ESCALATED',
+    SERVICE_DELETED = 'SERVICE_DELETED',
+    INCIDENT_FORCE_CLOSED = 'INCIDENT_FORCE_CLOSED'
 }
 
 export enum ErrorCodeEnum {
@@ -61,6 +69,33 @@ export enum ErrorCodeEnum {
     ACCESS_DENIED = 'ACCESS_DENIED',
     EMAIL_VALIDATION_FAILED = 'EMAIL_VALIDATION_FAILED',
     USER_NOT_FOUND = 'USER_NOT_FOUND',
+    SUPER_ADMIN_NOT_FOUND = 'SUPER_ADMIN_NOT_FOUND',
     INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR',
-    INPUT_VALIDATION_FAILED = 'INPUT_VALIDATION_FAILED'
+    INPUT_VALIDATION_FAILED = 'INPUT_VALIDATION_FAILED',
+    NOT_FOUND = 'NOT_FOUND',
+    BAD_REQUEST = 'BAD_REQUEST'
 }
+
+export const AnySchema = Type.Any();
+export type TAny = Static<typeof AnySchema>;
+
+export const UserSchema = Type.Object({
+    id: Type.String(),
+    name: Type.String(),
+    email: Type.String(),
+    systemRole: Type.Enum(SystemRoleEnum),
+    isActive: Type.Boolean(),
+    createdAt: Type.String(),
+    updatedAt: Type.String()
+});
+export type TUser = Static<typeof UserSchema>;
+
+export const ErrorResultSchema = Type.Object({
+    status: Type.Enum(StatusEnum),
+    error: Type.Object({
+        message: Type.String(),
+        code: Type.Enum(ErrorCodeEnum)
+    }),
+    result: Type.Optional(Type.Null())
+});
+export type TErrorResult = Static<typeof ErrorResultSchema>;

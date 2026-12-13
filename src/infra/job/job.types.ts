@@ -1,30 +1,71 @@
 import { Type, Static } from 'typebox';
+import { WorkerOptions } from 'bullmq';
 
 export namespace JobTypes {
     export enum QueueNameEnum {
-        REPORT = 'REPORT'
+        REPORT = 'REPORT',
+        AUDIT_LOG = 'AUDIT_LOG',
+        SUPER_ADMIN_ALERT = 'SUPER_ADMIN_ALERT'
     }
 
     export enum JobTypeEnum {
-        GENERATE_REPORT = 'GENERATE_REPORT'
+        GENERATE_REPORT = 'GENERATE_REPORT',
+        FLUSH_AUDIT_LOGS = 'FLUSH_AUDIT_LOGS',
+        FLUSH_SUPER_ADMIN_ALERTS = 'FLUSH_SUPER_ADMIN_ALERTS'
     }
 
     export enum JobStatusEnum {
-        CREATED = 'created',
-        WAITING = 'waiting',
+        WAIT = 'wait',
         DELAYED = 'delayed',
         ACTIVE = 'active',
         COMPLETED = 'completed',
         FAILED = 'failed',
-        DELAYED_RETRY = 'delayedRetry',
         PAUSED = 'paused'
     }
 
-    const JobOptions = Type.Object({
-        attempts: Type.Number(),
+    export const JobOptionsSchema = Type.Object({
+        jobId: Type.Optional(Type.String()),
+        attempts: Type.Optional(Type.Number()),
         delay: Type.Optional(Type.Number()),
-        removeOnComplete: Type.Object({ age: Type.Number() }),
-        removeOnFail: Type.Object({ age: Type.Number() })
+        removeOnComplete: Type.Optional(Type.Union([Type.Object({ age: Type.Number() }), Type.Boolean()])),
+        removeOnFail: Type.Optional(Type.Union([Type.Object({ age: Type.Number() }), Type.Boolean()]))
     });
-    export type TJobOptions = Static<typeof JobOptions>;
+    export type TJobOptions = Static<typeof JobOptionsSchema>;
+
+    export type TGenerateReportJobData = {
+        orgId?: number;
+        requestedByUserId?: string;
+    };
+
+    export type TReportJobResult = {
+        generatedAt: string;
+        orgId: number | null;
+        totalIncidents: number;
+        byStatus: Record<string, number>;
+        bySeverity: Record<string, number>;
+        totalAuditLogs: number;
+        unreadSuperAdminAlerts: number;
+    };
+
+    export type TFlushBatchJobData = {
+        trigger: 'delayed' | 'threshold';
+    };
+
+    export type TFlushBatchResult = {
+        flushedCount: number;
+    };
 }
+
+export type TBufferedBatchQueueConfig<T> = {
+    queueName: JobTypes.QueueNameEnum;
+    jobType: JobTypes.JobTypeEnum;
+    bufferKey: string;
+    batchSize: number;
+    flushIntervalMs: number;
+    insertBatch: (items: T[]) => Promise<number>;
+    fallbackInsertOne: (item: T) => Promise<void>;
+};
+
+export type TBaseWorkerOptions<TResult> = Partial<WorkerOptions> & {
+    shouldLogCompleted?: (result: TResult) => boolean;
+};
