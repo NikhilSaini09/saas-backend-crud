@@ -103,7 +103,8 @@ export enum ErrorCodeEnum {
     NOT_FOUND = 'NOT_FOUND',
     BAD_REQUEST = 'BAD_REQUEST',
     CONFLICT = 'CONFLICT',
-    QUOTA_EXCEEDED = 'QUOTA_EXCEEDED'
+    QUOTA_EXCEEDED = 'QUOTA_EXCEEDED',
+    RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED'
 }
 
 export const AnySchema = Type.Any();

@@ -49,7 +49,8 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
             : httpResponseCode === httpConstants.HTTP_STATUS_NOT_FOUND ? ErrorCodeEnum.NOT_FOUND
                 : httpResponseCode === httpConstants.HTTP_STATUS_UNAUTHORIZED ? ErrorCodeEnum.AUTHENTICATION_FAILED
                     : httpResponseCode === httpConstants.HTTP_STATUS_FORBIDDEN ? ErrorCodeEnum.ACCESS_DENIED
-                        : isClientError ? ErrorCodeEnum.BAD_REQUEST : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
+                        : httpResponseCode === httpConstants.HTTP_STATUS_TOO_MANY_REQUESTS ? ErrorCodeEnum.RATE_LIMIT_EXCEEDED
+                            : isClientError ? ErrorCodeEnum.BAD_REQUEST : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
 
         const errorResponse = {
             status: StatusEnum.FAILURE,

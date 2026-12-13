@@ -8,6 +8,8 @@ import configPlugin from './config.js';
 import reportWorkerPlugin from './reportWorkerPlugin.js';
 import cryptoPlugin from './crypto.js';
 import dbConnector from './dbConnector.js';
+import rateLimiterPlugin from './rateLimiter.js';
+import swaggerPlugin from './swagger.js';
 
 const corsWhiteList = [
     'http://localhost:3000',
@@ -35,6 +37,9 @@ const registerPlugins = async (server: FastifyInstance) => {
             origin: corsWhiteList,
             credentials: true
         });
+
+        await server.register(rateLimiterPlugin);
+        await server.register(swaggerPlugin);
 
         await server.register(cryptoPlugin);
 

@@ -1,0 +1,11 @@
+node_modules
+dist
+logs
+.git
+.env
+.vscode
+*.log
+Requests
+output
+src/data/models/prisma/generated
+*.tar
