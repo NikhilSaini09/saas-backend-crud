@@ -14,6 +14,8 @@ export interface ICacheRepository {
     pushToBuffer<T>(bufferKey: string, value: T): Promise<boolean>;
     popBatchFromBuffer<T>(bufferKey: string, count: number): Promise<T[]>;
     getBufferLength(bufferKey: string): Promise<number>;
+    acquireFlushScheduleFlag(flagKey: string, ttlSeconds: number): Promise<boolean>;
+    clearFlushScheduleFlag(flagKey: string): Promise<void>;
     getClient(): Redis | null;
     disconnect(): Promise<void>;
 }

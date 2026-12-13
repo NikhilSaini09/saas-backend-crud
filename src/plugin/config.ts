@@ -51,7 +51,7 @@ export const redisConfig = {
 
 export const bullmqRedisConfig = {
     ...redisConfig,
-    MaxRetriesPerRequestError: null
+    maxRetriesPerRequest: null
 };
 
 const configPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
