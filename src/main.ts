@@ -9,21 +9,19 @@ async function startServer() {
     const host = String(server.config.HOST);
     const port = Number(server.config.PORT);
 
-    server.listen({ port, host }, (err: Error | null) => {
-        if(err) {
-            server.log.error(err);
-            process.exit(1);
-        } else {
-            server.log.info(`Server Started at ${host}:${port}.`);
-        }
-    });
+    await server.listen({ port, host });
+    server.log.info(`Server Started at ${host}:${port}.`);
 
+    let isShuttingDown = false;
     ['SIGINT', 'SIGTERM'].forEach((signal) => {
         process.on(signal, async () => {
+            if(isShuttingDown) return;
+            isShuttingDown = true;
+
             server.log.info({ signal }, `Received ${signal}, shutting down gracefully.`);
             try {
                 await server.close();
-                closeDatabases(server);
+                await closeDatabases(server);
                 server.log.info('Server closed successfully.');
                 process.exit(0);
             } catch(error) {
@@ -37,4 +35,4 @@ async function startServer() {
 startServer().catch((error: unknown) => {
     appLogger.error({ error }, 'Failed to start server.');
     process.exit(1);
-})
+});

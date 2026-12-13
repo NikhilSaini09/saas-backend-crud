@@ -1,21 +1,50 @@
 @baseUrl = http://localhost:4000
+@authToken = replace_with_result_accessToken
+@refreshToken = replace_with_result_refreshToken
 
 ### Health Check
 GET {{baseUrl}}/health
 
+### Refresh Access token
+POST {{baseUrl}}/api/auth/v1/refresh-token/
+Content-Type: application/json
+
+{
+   "email": "superadmin@platform.dev",
+   "refreshToken": "{{refreshToken}}"
+}
+
+
+### Login
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "superadmin@platform.dev",
+    "password": "SuperSecret123!"
+}
+
 ### Valid Echo Request
 POST {{baseUrl}}/api/echo
 Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
     "message": "Fastify + TS",
     "count": 2
 }
 
+
 ### Validation Error Check
 POST {{baseUrl}}/api/echo
 Content-Type: application/json
+Authorization: Bearer {{authToken}}
 
 {
     "message": ""
 }
+
+
+### GET all users
+GET {{baseUrl}}/api/auth/v1/
+Authorization: Bearer {{authToken}}
