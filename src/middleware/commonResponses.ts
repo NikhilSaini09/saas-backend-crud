@@ -16,6 +16,14 @@ export const unexpectedInternalServerErrorResponse: TErrorResult = {
     }
 };
 
+export const userMissingErrorResponse: TErrorResult = {
+    status: StatusEnum.FAILURE,
+    error: {
+        message: 'User missing',
+        code: ErrorCodeEnum.ACCESS_DENIED
+    }
+};
+
 export const createErrorResponse = (
     message: string,
     code: ErrorCodeEnum

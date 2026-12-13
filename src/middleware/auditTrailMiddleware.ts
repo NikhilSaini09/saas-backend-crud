@@ -50,6 +50,11 @@ export const auditTrailMiddleware = async (
         const rawBody: TAny = contentType.includes('application/json') && request.body ? request.body : {};
         const updateObject: TAny = sanitizeValue(rawBody);
         
+        const params = (request.params || {}) as Record<string, unknown>;
+        const parsedParamOrgId = params.orgId ? Number(params.orgId) : NaN;
+        const resolvedOrgId =
+            request.orgId ?? (Number.isInteger(parsedParamOrgId) && parsedParamOrgId > 0 ? parsedParamOrgId : null);
+
         const auditLog: TAuditLogEntry = {
             ipAddress: request.ip,
             userAgent: request.headers[RequestHeadersEnum.USER_AGENT],
@@ -58,7 +63,7 @@ export const auditTrailMiddleware = async (
             method: request.method,
             path: request.routeOptions?.url || cleanUrl,
             url: request.url,
-            orgId: null,
+            orgId: resolvedOrgId,
             contentType,
             updateObject,
             responseStatusCode: reply?.statusCode,

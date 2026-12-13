@@ -2,7 +2,7 @@ import { cacheService } from '../../infra/cache/CacheService.js';
 import { TCachedPrismaUser } from '../../infra/cache/types/common.js';
 import { SystemRoleEnum } from '../../types/common.js';
 import { ROLE_CACHE_TTL_SECONDS, SUPER_ADMIN_ID_CACHE_KEY, USERS_LIST_CACHE_KEY, USERS_LIST_CACHE_TTL_SECONDS } from '../../types/constants.js';
-import { TAuthUserWithPassword, TCreateRefreshTokenInput, TPrismaUser, TRotateRefreshSession } from '../data.types.js';
+import { TAuthUserWithPassword, TCachedOrgMembership, TCreateRefreshTokenInput, TPrismaUser, TRotateRefreshSession } from '../data.types.js';
 import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAuthRepo } from './interfaces/IAuthRepo.js';
 
@@ -218,5 +218,77 @@ export class AuthRepoPostgres implements IAuthRepo {
         });
 
         return record?.user ?? null;
+    }
+
+    async getUserOrgMembership(userId: string, orgId: number): Promise<TCachedOrgMembership> {
+        const cacheKey = `rbac:org:${orgId}:member:${userId}`;
+        const cached = await cacheService.get<TCachedOrgMembership>(cacheKey);
+        if(cached) {
+            return cached;
+        }
+
+        const membership = await this.prismaClient.orgMember.findUnique({
+            where: {
+                // eslint-disable-next-line camelcase
+                userId_orgId: { userId, orgId }
+            },
+            select: {
+                role: true,
+                org: {
+                    select: { isSuspended: true }
+                },
+                user: {
+                    select: { isActive: true }
+                }
+            }
+        });
+
+        const result: TCachedOrgMembership = membership
+            ? {
+                  isMember: true,
+                  role: membership.role,
+                  isSuspended: membership.org.isSuspended,
+                  isUserActive: membership.user.isActive
+              }
+            : { isMember: false };
+
+        await cacheService.set(cacheKey, result, ROLE_CACHE_TTL_SECONDS);
+        return result;
+    }
+
+    async getOrgIdByServiceId(serviceId: number): Promise<number | null> {
+        const cacheKey = `rbac:service_org:${serviceId}`;
+        const cached = await cacheService.get<number>(cacheKey);
+        if(cached !== null) {
+            return cached;
+        }
+
+        const service = await this.prismaClient.service.findUnique({
+            where: { id: serviceId },
+            select: { orgId: true }
+        });
+        const orgId = service?.orgId ?? null;
+        if(orgId !== null) {
+            await cacheService.set(cacheKey, orgId, ROLE_CACHE_TTL_SECONDS);
+        }
+        return orgId;
+    }
+
+    async getOrgIdByIncidentId(incidentId: number): Promise<number | null> {
+        const cacheKey = `rbac:incident_org:${incidentId}`;
+        const cached = await cacheService.get<number>(cacheKey);
+        if(cached !== null) {
+            return cached;
+        }
+
+        const incident = await this.prismaClient.incident.findUnique({
+            where: { id: incidentId },
+            select: { orgId: true }
+        });
+        const orgId = incident?.orgId ?? null;
+        if(orgId !== null) {
+            await cacheService.set(cacheKey, orgId, ROLE_CACHE_TTL_SECONDS);
+        }
+        return orgId;
     }
 }

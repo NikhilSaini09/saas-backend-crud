@@ -24,16 +24,3 @@ export const AuthTokenResultSchema = Type.Object({
     })
 });
 export type TAuthTokenResult = Static<typeof AuthTokenResultSchema>;
-
-export const ListUsersResponseSchema = Type.Array(
-    Type.Object({
-        id: Type.Optional(Type.String()),
-        name: Type.String(),
-        email: Type.String(),
-        systemRole: Type.String(),
-        isActive: Type.Boolean(),
-        createdAt: Type.String(),
-        updatedAt: Type.String()
-    })
-);
-export type TListUsersResponse = Static<typeof ListUsersResponseSchema>;

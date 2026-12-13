@@ -50,3 +50,7 @@ export type TRotateRefreshSession = {
     newSessionId: string;
     user: TPrismaUser;
 };
+
+export type TCachedOrgMembership =
+    | { isMember: false }
+    | { isMember: true; role: OrgRole; isSuspended: boolean; isUserActive: boolean };

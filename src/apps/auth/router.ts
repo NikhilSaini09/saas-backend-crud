@@ -1,22 +1,9 @@
 import { FastifyInstance, FastifyPluginAsync, HTTPMethods, RouteOptions } from 'fastify';
-import { listUsers } from './handlers/ListUsersHandler.js';
-import { authenticateUserMiddleware } from '../../middleware/authenticateUserMiddleware.js';
-import { ListUsersResponseSchema, LoginBodySchema, AuthTokenResultSchema, RefreshBodySchema } from './auth.types.js';
+import { LoginBodySchema, AuthTokenResultSchema, RefreshBodySchema } from './auth.types.js';
 import { loginHandler } from './handlers/LoginHandler.js';
 import { refreshHandler } from './handlers/RefreshHandler.js';
 
 const authRoutes: RouteOptions[] = [
-    {
-        method: 'GET' as HTTPMethods,
-        url: '/',
-        schema: {
-            response: {
-                200: ListUsersResponseSchema
-            }
-        },
-        preHandler: [authenticateUserMiddleware],
-        handler: listUsers
-    },
     {
         method: 'POST' as HTTPMethods,
         url: '/login',

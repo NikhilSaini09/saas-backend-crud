@@ -46,5 +46,5 @@ Authorization: Bearer {{authToken}}
 
 
 ### GET all users
-GET {{baseUrl}}/api/auth/v1/
+GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{authToken}}
