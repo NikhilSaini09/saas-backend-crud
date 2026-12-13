@@ -59,7 +59,7 @@ export class RedisCacheRepository implements ICacheRepository {
             memory: {
                 usedMemory: data['used_memory'],
                 peakMemory: data['used_memory_peak'],
-                fragmentationRadio: parseFloat(data['mem_fragmentation_ratio'] || '0')
+                fragmentationRatio: parseFloat(data['mem_fragmentation_ratio'] || '0')
             },
             performance: {
                 totalCommandsProcessed: parseInt(data['total_commands_processed'] || '0', 10),
@@ -102,10 +102,7 @@ export class RedisCacheRepository implements ICacheRepository {
             connectTimeout: 30000
         });
 
-        this.redis.on('connect', () => {
-            console.log('Redis connected');
-        });
-        this.redis.on('ready', async () => {
+        this.redis.on('ready', () => {
             appLogger.info('Redis ready.');
             this.isConnected = true;
         });
@@ -126,8 +123,31 @@ export class RedisCacheRepository implements ICacheRepository {
 
         try {
             if(this.redis.status !== 'ready') {
-                await new Promise<void>((resolve) => {
-                    this.redis!.once('ready', resolve);
+                const client = this.redis;
+                await new Promise<void>((resolve, reject) => {
+                    const timer = setTimeout(() => {
+                        cleanup();
+                        reject(new Error('Redis initial connection timeout'));
+                    }, 5000);
+
+                    const onReady = () => {
+                        cleanup();
+                        resolve();
+                    };
+
+                    const onError = (err: Error) => {
+                        cleanup();
+                        reject(err);
+                    };
+
+                    const cleanup = () => {
+                        clearTimeout(timer);
+                        client.off('ready', onReady);
+                        client.off('error', onError);
+                    };
+
+                    client.once('ready', onReady);
+                    client.once('error', onError);
                 });
             }
 
@@ -246,6 +266,26 @@ export class RedisCacheRepository implements ICacheRepository {
         } catch(error) {
             appLogger.warn(error, 'get buffer length failed returning 0.');
             return 0;
+        }
+    }
+
+    async acquireFlushScheduleFlag(flagKey: string, ttlSeconds: number): Promise<boolean> {
+        if(!this.isReady() || !this.redis) return false;
+        try {
+            const result = await this.redis.set(flagKey, '1', 'EX', ttlSeconds, 'NX');
+            return result === 'OK';
+        } catch(error) {
+            appLogger.warn({ error, flagKey }, 'Failed to acquire flush schedule flag.');
+            return false;
+        }
+    }
+
+    async clearFlushScheduleFlag(flagKey: string): Promise<void> {
+        if(!this.isReady() || !this.redis) return;
+        try {
+            await this.redis.del(flagKey);
+        } catch(error) {
+            appLogger.warn({ error, flagKey }, 'Failed to clear flush schedule flag.');
         }
     }
 

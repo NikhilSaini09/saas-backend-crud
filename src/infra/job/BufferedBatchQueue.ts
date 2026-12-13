@@ -14,15 +14,8 @@ export class BufferedBatchQueue<T> extends BaseQueue {
         this.config = config;
     }
 
-    public async registerFlushScheduler(): Promise<void> {
-        const schedulerId = `${this.config.queueName.toLowerCase()}-batch-flusher`;
-        await this.upsertScheduler(
-            schedulerId,
-            this.config.flushIntervalMs,
-            this.config.jobType,
-            { trigger: 'scheduler' } satisfies JobTypes.TFlushBatchJobData,
-            { removeOnComplete: true }
-        );
+    private getScheduleFlagKey(): string {
+        return `${this.config.bufferKey}:flush_scheduled`;
     }
 
     public async enqueue(item: T): Promise<void> {
@@ -35,6 +28,36 @@ export class BufferedBatchQueue<T> extends BaseQueue {
         const bufferLength = await cacheService.getBufferLength(this.config.bufferKey);
         if(bufferLength >= this.config.batchSize) {
             await this.triggerImmediateFlush();
+            return;
+        }
+
+        await this.scheduleDelayedFlush();
+    }
+
+    public async scheduleDelayedFlush(): Promise<void> {
+        try {
+            const flagTtlSeconds = Math.max(10, Math.ceil(this.config.flushIntervalMs / 1000) + 10);
+            const acquired = await cacheService.acquireFlushScheduleFlag(
+                this.getScheduleFlagKey(),
+                flagTtlSeconds
+            );
+            if(!acquired) {
+                return;
+            }
+
+            await this.addJobToQueue(
+                this.config.jobType,
+                { trigger: 'delayed' } satisfies JobTypes.TFlushBatchJobData,
+                {
+                    delay: this.config.flushIntervalMs,
+                    removeOnComplete: true
+                }
+            );
+        } catch(error) {
+            appLogger.warn(
+                { error, queueName: this.config.queueName },
+                'Failed to schedule delayed batch flush.'
+            );
         }
     }
 
@@ -46,13 +69,16 @@ export class BufferedBatchQueue<T> extends BaseQueue {
                 { jobId: `${this.config.jobType}:immediate`, removeOnComplete: true }
             );
         } catch(error) {
-            appLogger.warn({ error, queueName: this.config.queueName },
-                'Failed to enqueue immediate flush job; scheduled flush will drain buffer.'
+            appLogger.warn(
+                { error, queueName: this.config.queueName },
+                'Failed to enqueue immediate flush job.'
             );
         }
     }
 
     public async flushBatch(): Promise<number> {
+        await cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey());
+
         const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,
             this.config.batchSize
@@ -63,14 +89,18 @@ export class BufferedBatchQueue<T> extends BaseQueue {
 
         const insertedCount = await this.config.insertBatch(items);
         const remaining = await cacheService.getBufferLength(this.config.bufferKey);
-        if(remaining > 0) {
+        if(remaining >= this.config.batchSize) {
             await this.triggerImmediateFlush();
+        } else if(remaining > 0) {
+            await this.scheduleDelayedFlush();
         }
 
         return insertedCount;
     }
 
     public async flushRemainingOnShutdown(): Promise<number> {
+        await cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey());
+        
         const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,
             this.config.batchSize

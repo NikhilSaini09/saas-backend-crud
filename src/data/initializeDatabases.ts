@@ -61,7 +61,7 @@ export async function closeDatabases(server: FastifyInstance): Promise<void> {
         }
 
         await Promise.allSettled(disconnects);
-        server.log.info('Databses and Redis connections closed.');
+        server.log.info('Databases and Redis connections closed.');
     } catch(error) {
         server.log.error(error, 'Error while closing databases.');
     }

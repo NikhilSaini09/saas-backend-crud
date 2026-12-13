@@ -54,7 +54,7 @@ const encrypt = (data: string, key: Buffer): string => {
         encrypted = Buffer.concat([encrypted, cipher.final()]);
         const authTag = cipher.getAuthTag();
 
-        return`${base64UrlEncode(iv)}.${base64UrlEncode(authTag)}.${base64UrlEncode(encrypted)}`;
+        return `${base64UrlEncode(iv)}.${base64UrlEncode(authTag)}.${base64UrlEncode(encrypted)}`;
     } catch(error) {
         appLogger.error(error, 'Encryption failed');
         throw new Error('Invalid token data');
@@ -107,7 +107,7 @@ const decryptEncryptedToken = (
     }
 
     if(Date.now() - parsed.timestamp > maxAgeMs) {
-        throw new Error('Encrpted token expired');
+        throw new Error('Encrypted token expired');
     }
 
     return { email: parsed.email, timestamp: parsed.timestamp };

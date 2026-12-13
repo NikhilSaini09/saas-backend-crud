@@ -3,7 +3,7 @@ import pino, { LoggerOptions } from 'pino';
 const valuesToBeRedactInLogs = [
     'userId',
     'email',
-    '*/email',
+    '*.email',
     '*.*.email',
     'hashPassword',
     'passwordHash',

@@ -11,6 +11,6 @@ export class AdminRepoProvider {
             this.instance = new AdminRepoPostgres(adminPostgresPrismaClient);
         }
             
-        return this.instance;;
+        return this.instance;
     }
 }

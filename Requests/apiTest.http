@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:4000
-@authToken = "Cy0HoqFI3p2T1YmE.jmosD4o1hUAtLVKJVZpBmw.0P3isLC-KfU0GV2oBcpJRkq2ggMLuTLmk-_E5nGBoadcmXzgZffB8ywo1-0JhRYtMxr4tIuyMd5v3Im1l-2ckpgrkzKV2nFXdvV4bxxB8QwZ6zL4WizDJVfBr_IJDL5w54niKDI-fZXlKsGmRJA4QhKJRrcHihoyfgNa7YgFfOYIvNJdRSsGIGUGMgwh_r76JyUt-S_2lWlnmNTUw7pR40dV0r1xpjjL9AdAZvqGwnJp9eKO1e12UzqttOpr3b9bsrT4hdVQsEBkkj9_gwa5tB4yXstJdertdqzrFimsAjQXUZ4xlsIamBecdOkPex2jXGgAfidgqOC-SktgJiNpPLLYWDSq9QwTJ5d8sNrMwD1XnewqKqGR705rpPVXaMGy-QFGxGEPjV5BLade4e1gjpuR6IQtxu5ofzwA_K8ewYReBDneeWKAA3_xWFdmQzKVaB33BApnb5xuK4eEvCG_8O-AieLVRSoecjDkqdjOfxzyzFsi3igPl5i5aDKXqw6djyQuZtA"
-@refreshToken = "d07da97942856930d80672dafdb609bc24f452943cdb32d968ccdf15d58515bd5d63acf38ca970ba5f42ed57d5b5853b"
+@authToken = LNRGJF8c7XYt_h5C._iDbizTIntzMdoSfBNcHCA.f_CYRm78LIATWmIgFyTo2Yc60oICQ128EuU5fTkjyqzF2VPNNXzEGKIGEhkpZf6B7A34RHppcfWowE1FL3AhG-X6m3svo9TQTLb3ELQn7b83aDDNQO7a4sZ-TVG_mwNS7GbWznYJIm6qqO96MHkyw0xVCebxDga_nprO9keUjC5c7RxHxBXZN-fKGWErLLYLrA2xVo9kcsyVjarTgljdkoGMKTB9LjSVkqkUo-DorYYoSOhgedVHfwVe5U1i4FaXNiOrCFGNJwWdb7zpJRwFGGf5Z9MuF5eVv8FxtoxSuFm8ZjorqkpwX7KOHUE6W55_5xdw_uziNWNNvvCLc0-LmbCdPFjIWpCGq7tJrmnlll2CuxEQklLe_BU6YPHgOxJBkUnXl6_Shd5W-SP3hPeWM9J441U8U_4SxpTXbP9ROypeaU0kF27ipWF4LBdlDuCqE7Mo1u0BpwIHZf-7iAY3vGJqxhaJS7Wj5gZEBDxLeIu5ObImtYlZREnrAdH0U-xRFTE268Q
+@refreshToken = c62f95dd2612d52be0b6a72b91fb617c3d58a08da3156ccd0856c178ae245822f48c556c8f9664cf8e1466d8c0b70fbe
 
 ### Health Check
 GET {{baseUrl}}/health
@@ -10,7 +10,8 @@ POST {{baseUrl}}/api/auth/v1/refresh-token/
 Content-Type: application/json
 
 {
-   "refreshToken": "{{refreshToken}}"
+    "email": "superadmin@platform.dev",
+    "refreshToken": "{{refreshToken}}"
 }
 
 

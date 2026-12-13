@@ -1,4 +1,5 @@
 import { Type, Static } from 'typebox';
+import { WorkerOptions } from 'bullmq';
 
 export namespace JobTypes {
     export enum QueueNameEnum {
@@ -47,7 +48,7 @@ export namespace JobTypes {
     };
 
     export type TFlushBatchJobData = {
-        trigger: 'scheduler' | 'threshold';
+        trigger: 'delayed' | 'threshold';
     };
 
     export type TFlushBatchResult = {
@@ -63,4 +64,8 @@ export type TBufferedBatchQueueConfig<T> = {
     flushIntervalMs: number;
     insertBatch: (items: T[]) => Promise<number>;
     fallbackInsertOne: (item: T) => Promise<void>;
+};
+
+export type TBaseWorkerOptions<TResult> = Partial<WorkerOptions> & {
+    shouldLogCompleted?: (result: TResult) => boolean;
 };
