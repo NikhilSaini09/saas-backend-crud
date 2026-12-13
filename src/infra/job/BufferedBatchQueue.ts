@@ -100,7 +100,6 @@ export class BufferedBatchQueue<T> extends BaseQueue {
 
     public async flushRemainingOnShutdown(): Promise<number> {
         await cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey());
-        
         const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,
             this.config.batchSize

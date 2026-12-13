@@ -53,7 +53,6 @@ export class AuthRepoPostgres implements IAuthRepo {
                 id: true
             }
         });
-        
         const result = Boolean(isSuperAdmin);
         await cacheService.set(cacheKey, result, ROLE_CACHE_TTL_SECONDS);
         return result;
