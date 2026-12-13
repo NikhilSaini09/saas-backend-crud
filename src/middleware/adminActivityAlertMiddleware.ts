@@ -17,7 +17,7 @@ export const adminActivityAlertMiddleware = async (
         const ip = request.ip;
         const params = (request.params || {}) as Record<string, string | undefined>;
         const parsedOrgId = params.orgId ? Number(params.orgId) : NaN;
-        const orgId: number | null = Number.isFinite(parsedOrgId) ? parsedOrgId : null;
+        const orgId: number | null = request.orgId ?? (Number.isFinite(parsedOrgId) ? parsedOrgId : null);
 
         let eventType: SuperAdminAlertTypeEnum;
         let severity: SeverityEnum | null = SeverityEnum.SEV4;

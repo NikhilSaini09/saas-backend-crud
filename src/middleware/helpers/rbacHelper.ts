@@ -1,7 +1,11 @@
 import { FastifyRequest } from 'fastify';
+import { RunbookRepoProvider } from '../../data/factories/RunbookRepoProvider.js';
 import { IAuthRepo } from '../../data/repositories/interfaces/IAuthRepo.js';
-import { cacheService } from '../../infra/cache/CacheService.js';
 import { AccessLevelEnum, OrgRoleEnum, ResourceEnum, TUser } from '../../types/common.js';
+import { invalidateOrgMemberCache } from '../../utils/cacheUtil.js';
+import { isValidObjectId } from '../../utils/slugUtil.js';
+
+export { invalidateOrgMemberCache };
 
 export const RBAC_PERMISSION_MATRIX: Record<
     OrgRoleEnum,
@@ -121,21 +125,27 @@ export const resolveOrgIdFromRequest = async (
         return directOrgId;
     }
 
-    const serviceId = parsePositiveInt(params.serviceId);
+    const serviceId = parsePositiveInt(params.serviceId) ?? parsePositiveInt(body.serviceId);
     if(serviceId !== null) {
         return authRepo.getOrgIdByServiceId(serviceId);
     }
 
-    const incidentId = parsePositiveInt(params.incidentId);
+    const incidentId = parsePositiveInt(params.incidentId) ?? parsePositiveInt(body.incidentId);
     if(incidentId !== null) {
         return authRepo.getOrgIdByIncidentId(incidentId);
     }
 
-    return null;
-};
+    const scheduleId = parsePositiveInt(params.scheduleId);
+    if(scheduleId !== null) {
+        return authRepo.getOrgIdByScheduleId(scheduleId);
+    }
 
-export const invalidateOrgMemberCache = async (userId: string, orgId: number): Promise<void> => {
-    await cacheService.delete(`rbac:org:${orgId}:member:${userId}`);
+    const runbookId = typeof params.runbookId === 'string' ? params.runbookId : '';
+    if(runbookId && isValidObjectId(runbookId)) {
+        return RunbookRepoProvider.getRunbookRepo().getOrgIdByRunbookId(runbookId);
+    }
+
+    return null;
 };
 
 export const evaluateOrgResourceAccess = async (

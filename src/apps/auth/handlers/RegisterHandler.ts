@@ -1,0 +1,22 @@
+import { FastifyReply, FastifyRequest } from 'fastify';
+import { constants as httpConstants } from 'http2';
+import { authService } from '../../../service/AuthService.js';
+import { StatusEnum } from '../../../types/common.js';
+import { handleRouteError } from '../../../utils/errorUtil.js';
+import { TAuthTokenResult, TRegisterBody } from '../auth.types.js';
+
+export const registerHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    try {
+        const body = request.body as TRegisterBody;
+        const result = await authService.register(request.server, body);
+
+        const response: TAuthTokenResult = {
+            status: StatusEnum.SUCCESS,
+            result
+        };
+
+        return reply.status(httpConstants.HTTP_STATUS_CREATED).send(response);
+    } catch(error) {
+        return handleRouteError(error, request, reply, 'registerHandler');
+    }
+};

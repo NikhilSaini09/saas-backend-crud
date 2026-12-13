@@ -2,7 +2,20 @@ import { cacheService } from '../../infra/cache/CacheService.js';
 import { TCachedPrismaUser } from '../../infra/cache/types/common.js';
 import { SystemRoleEnum } from '../../types/common.js';
 import { ROLE_CACHE_TTL_SECONDS, SUPER_ADMIN_ID_CACHE_KEY, USERS_LIST_CACHE_KEY, USERS_LIST_CACHE_TTL_SECONDS } from '../../types/constants.js';
-import { TAuthUserWithPassword, TCachedOrgMembership, TCreateRefreshTokenInput, TPrismaUser, TRotateRefreshSession } from '../data.types.js';
+import {
+    getIncidentOrgCacheKey,
+    getOrgMemberCacheKey,
+    getScheduleOrgCacheKey,
+    getServiceOrgCacheKey
+} from '../../utils/cacheUtil.js';
+import {
+    TAuthUserWithPassword,
+    TCachedOrgMembership,
+    TCreateRefreshTokenInput,
+    TCreateUserInput,
+    TPrismaUser,
+    TRotateRefreshSession
+} from '../data.types.js';
 import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAuthRepo } from './interfaces/IAuthRepo.js';
 
@@ -221,7 +234,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async getUserOrgMembership(userId: string, orgId: number): Promise<TCachedOrgMembership> {
-        const cacheKey = `rbac:org:${orgId}:member:${userId}`;
+        const cacheKey = getOrgMemberCacheKey(userId, orgId);
         const cached = await cacheService.get<TCachedOrgMembership>(cacheKey);
         if(cached) {
             return cached;
@@ -257,7 +270,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async getOrgIdByServiceId(serviceId: number): Promise<number | null> {
-        const cacheKey = `rbac:service_org:${serviceId}`;
+        const cacheKey = getServiceOrgCacheKey(serviceId);
         const cached = await cacheService.get<number>(cacheKey);
         if(cached !== null) {
             return cached;
@@ -275,7 +288,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async getOrgIdByIncidentId(incidentId: number): Promise<number | null> {
-        const cacheKey = `rbac:incident_org:${incidentId}`;
+        const cacheKey = getIncidentOrgCacheKey(incidentId);
         const cached = await cacheService.get<number>(cacheKey);
         if(cached !== null) {
             return cached;
@@ -290,5 +303,116 @@ export class AuthRepoPostgres implements IAuthRepo {
             await cacheService.set(cacheKey, orgId, ROLE_CACHE_TTL_SECONDS);
         }
         return orgId;
+    }
+
+    async getOrgIdByScheduleId(scheduleId: number): Promise<number | null> {
+        const cacheKey = getScheduleOrgCacheKey(scheduleId);
+        const cached = await cacheService.get<number>(cacheKey);
+        if(cached !== null) {
+            return cached;
+        }
+
+        const schedule = await this.prismaClient.onCallSchedule.findUnique({
+            where: { id: scheduleId },
+            select: {
+                service: {
+                    select: { orgId: true }
+                }
+            }
+        });
+        const orgId = schedule?.service?.orgId ?? null;
+        if(orgId !== null) {
+            await cacheService.set(cacheKey, orgId, ROLE_CACHE_TTL_SECONDS);
+        }
+        return orgId;
+    }
+
+    async createUser(data: TCreateUserInput): Promise<TPrismaUser> {
+        return this.prismaClient.user.create({
+            data: {
+                name: data.name.trim(),
+                email: data.email.trim().toLowerCase(),
+                passwordHash: data.passwordHash,
+                ...(data.systemRole ? { systemRole: data.systemRole } : {})
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async getUserById(userId: string): Promise<TPrismaUser | null> {
+        return this.prismaClient.user.findUnique({
+            where: { id: userId },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async getUserByEmail(email: string): Promise<TPrismaUser | null> {
+        return this.prismaClient.user.findUnique({
+            where: { email: email.trim().toLowerCase() },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async updateUserActiveStatus(userId: string, isActive: boolean): Promise<TPrismaUser | null> {
+        const existing = await this.prismaClient.user.findUnique({
+            where: { id: userId },
+            select: { id: true }
+        });
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.user.update({
+            where: { id: userId },
+            data: { isActive },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async revokeRefreshToken(userId: string, sessionId: string): Promise<boolean> {
+        const result = await this.prismaClient.refreshToken.updateMany({
+            where: {
+                id: sessionId,
+                userId,
+                revokedAt: null
+            },
+            data: {
+                revokedAt: new Date()
+            }
+        });
+
+        return result.count > 0;
     }
 }

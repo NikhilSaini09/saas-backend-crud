@@ -6,6 +6,11 @@ import { auditTrailMiddleware } from './middleware/auditTrailMiddleware.js';
 import { adminActivityAlertMiddleware } from './middleware/adminActivityAlertMiddleware.js';
 import { authRouter } from './apps/auth/router.js';
 import { adminRouter } from './apps/admin/router.js';
+import { orgRouter } from './apps/orgs/router.js';
+import { serviceRouter } from './apps/services/router.js';
+import { incidentRouter } from './apps/incidents/router.js';
+import { runbookRouter } from './apps/runbooks/router.js';
+import { reportRouter } from './apps/reports/router.js';
 
 const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.addHook('onResponse', async (request, reply) => {
@@ -20,6 +25,11 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.register(healthRouter, { prefix: '/' });
     server.register(adminRouter, { prefix: '/api/admin/v1/' });
     server.register(authRouter, { prefix: '/api/auth/v1/' });
+    server.register(orgRouter, { prefix: '/api/orgs/v1/' });
+    server.register(serviceRouter, { prefix: '/api/services/v1/' });
+    server.register(incidentRouter, { prefix: '/api/incidents/v1/' });
+    server.register(runbookRouter, { prefix: '/api/runbooks/v1/' });
+    server.register(reportRouter, { prefix: '/api/reports/v1/' });
 
     server.setErrorHandler((error: FastifyError, request, reply) => {
         const inputValidationError = error.code === 'FST_ERR_VALIDATION';

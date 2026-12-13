@@ -1,21 +1,12 @@
-import { FastifyInstance, FastifyPluginAsync, HTTPMethods, RouteOptions } from 'fastify';
-import { listUsers } from './handlers/ListUsersHandler.js';
-import { ListUsersResponseSchema } from './admin.types.js';
-import { checkSuperAdminMiddleware } from '../../middleware/checkSuperAdmin.js';
-import { authenticateUserMiddleware } from '../../middleware/authenticateUserMiddleware.js';
+import { FastifyInstance, FastifyPluginAsync, RouteOptions } from 'fastify';
+import { observabilityAdminRoutes } from './routes/observabilityAdminRoutes.js';
+import { orgAdminRoutes } from './routes/orgAdminRoutes.js';
+import { userAdminRoutes } from './routes/userAdminRoutes.js';
 
 const adminRoutes: RouteOptions[] = [
-    {
-        method: 'GET' as HTTPMethods,
-        url: '/users',
-        schema: {
-            response: {
-                200: ListUsersResponseSchema
-            }
-        },
-        preHandler: [authenticateUserMiddleware, checkSuperAdminMiddleware],
-        handler: listUsers
-    }
+    ...userAdminRoutes,
+    ...orgAdminRoutes,
+    ...observabilityAdminRoutes
 ];
 
 export const adminRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
