@@ -71,6 +71,7 @@ export const adminActivityAlertMiddleware = async (
                 severity = SeverityEnum.SEV2;
                 targetResource = { type: 'INCIDENT', id: String(params.incidentId ?? '') };
                 summary = `Incident ${params.incidentId ?? 'unknown'} force-closed by ${actorUserEmail}`;
+                break;
             default:
                 return;
         }

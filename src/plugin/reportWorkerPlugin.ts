@@ -16,19 +16,10 @@ const reportWorkerPlugin: FastifyPluginAsync = async (server: FastifyInstance) =
     const auditLogWorker = new AuditLogWorker(auditLogQueue);
     const superAdminAlertWorker = new SuperAdminAlertWorker(superAdminAlertQueue);
 
-    try {
-        await Promise.all([
-            auditLogQueue.registerFlushScheduler(),
-            superAdminAlertQueue.registerFlushScheduler()
-        ]);
-    } catch(error) {
-        server.log.warn(error, 'Failed to register BullMQ batch flush schedulers; Redis may be unavailable.');
-    }
-
     server.decorate('reportJobQueue', reportJobQueue);
     server.decorate('auditLogQueue', auditLogQueue);
     server.decorate('superAdminAlertQueue', superAdminAlertQueue);
-    server.log.info('BullMQ queues, workers, and batch flush schedulers started.');
+    server.log.info('BullMQ queues and workers started.');
 
     server.addHook('onClose', async (server: FastifyInstance) => {
         server.log.info('Flushing Redis buffers and closing BullMQ workers and queues.');

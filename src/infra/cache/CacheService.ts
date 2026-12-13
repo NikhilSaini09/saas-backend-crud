@@ -62,6 +62,14 @@ class CacheService implements ICacheRepository {
         return this.cacheRepo.getBufferLength(bufferKey);
     }
 
+    async acquireFlushScheduleFlag(flagKey: string, ttlSeconds: number): Promise<boolean> {
+        return this.cacheRepo.acquireFlushScheduleFlag(flagKey, ttlSeconds);
+    }
+
+    async clearFlushScheduleFlag(flagKey: string): Promise<void> {
+        await this.cacheRepo.clearFlushScheduleFlag(flagKey);
+    }
+
     getClient(): Redis | null {
         return this.cacheRepo.getClient();
     }

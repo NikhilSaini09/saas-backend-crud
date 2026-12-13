@@ -19,14 +19,10 @@ export const refreshHandler = async (request: FastifyRequest, reply: FastifyRepl
         const authRepo = AuthRepoProvider.getAuthRepo();
 
         const oldTokenHash = request.server.hashToken(refreshToken);
-        if(!authRepo.verifyEmailAndTokenHash(email, oldTokenHash)) {
-            return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
-        }
-
         const { rawRefreshToken, refreshTokenExpiresAt } = generateRefreshToken();
         const newTokenHash = request.server.hashToken(rawRefreshToken);
 
-        const rotated = await authRepo.rotateRefreshToken(oldTokenHash, newTokenHash, refreshTokenExpiresAt);
+        const rotated = await authRepo.rotateRefreshToken(email, oldTokenHash, newTokenHash, refreshTokenExpiresAt);
         if(!rotated) {
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }

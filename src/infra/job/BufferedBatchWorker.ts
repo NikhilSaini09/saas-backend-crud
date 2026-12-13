@@ -13,7 +13,10 @@ export class BufferedBatchWorker<T> extends BaseWorker<
                 const flushedCount = await batchQueue.flushBatch();
                 return { flushedCount };
             },
-            { concurrency: 1 }
+            {
+                concurrency: 1,
+                shouldLogCompleted: (result) => result.flushedCount > 0
+            }
         );
     }
 }

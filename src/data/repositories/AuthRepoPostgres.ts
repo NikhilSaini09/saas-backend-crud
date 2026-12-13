@@ -37,6 +37,12 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async isUserSuperAdmin(userId: string): Promise<boolean> {
+        const cacheKey = `auth:is_super_admin:${userId}`;
+        const cached = await cacheService.get<boolean>(cacheKey);
+        if(cached !== null) {
+            return cached;
+        }
+
         const isSuperAdmin = await this.prismaClient.user.findFirst({
             where: {
                 id: userId,
@@ -47,7 +53,10 @@ export class AuthRepoPostgres implements IAuthRepo {
                 id: true
             }
         });
-        return !!isSuperAdmin;
+
+        const result = Boolean(isSuperAdmin);
+        await cacheService.set(cacheKey, result, ROLE_CACHE_TTL_SECONDS);
+        return result;
     }
 
     async listUsers(): Promise<TPrismaUser[]> {
@@ -79,7 +88,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     async getUserWithPasswordByEmail(email: string): Promise<TAuthUserWithPassword | null> {
         return this.prismaClient.user.findUnique({
             where: {
-                email: email.trim().toLocaleLowerCase()
+                email: email.trim().toLowerCase()
             },
             select: {
                 id: true,
@@ -109,32 +118,12 @@ export class AuthRepoPostgres implements IAuthRepo {
         return created.id;
     }
 
-    async verifyEmailAndTokenHash(email: string, tokenHash: string): Promise<boolean> {
-        const uId = await this.prismaClient.user.findFirst({
-            where: {
-                email
-            },
-            select: {
-                id: true
-            }
-        });
-        if(!uId) {
-            return false;
-        }
-
-        const user = await this.prismaClient.refreshToken.findFirst({
-            where: {
-                userId: uId.id,
-                tokenHash
-            },
-            select: {
-                id: true
-            }
-        });
-        return !!user;
-    }
-
-    async rotateRefreshToken(oldTokenHash: string, newTokenHash: string, newExpiresAt: Date): Promise<TRotateRefreshSession | null> {
+    async rotateRefreshToken(
+        email: string,
+        oldTokenHash: string,
+        newTokenHash: string,
+        newExpiresAt: Date
+    ): Promise<TRotateRefreshSession | null> {
         return this.prismaClient.$transaction(async (tx) => {
             const existing = await tx.refreshToken.findFirst({
                 where: {
@@ -144,6 +133,7 @@ export class AuthRepoPostgres implements IAuthRepo {
                         gt: new Date()
                     },
                     user: {
+                        email: email.trim().toLowerCase(),
                         isActive: true
                     }
                 },
