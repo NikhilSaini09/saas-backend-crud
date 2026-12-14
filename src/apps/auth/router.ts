@@ -18,7 +18,7 @@ const authRoutes: RouteOptions[] = [
     },
     {
         method: 'POST' as HTTPMethods,
-        url: '/refresh-token/',
+        url: '/refresh-token',
         schema: {
             body: RefreshBodySchema,
             response: {

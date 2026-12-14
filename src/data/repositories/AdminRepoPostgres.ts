@@ -1,5 +1,8 @@
-import { TIncidentReportSummary } from '../data.types.js';
-import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
+import { cacheService } from '../../infra/cache/CacheService.js';
+import { TCachedPrismaUser } from '../../infra/cache/types/common.js';
+import { USERS_LIST_CACHE_KEY, USERS_LIST_CACHE_TTL_SECONDS } from '../../types/constants.js';
+import { TIncidentReportSummary, TOrgWithMemberRole, TPaginatedResult, TPrismaOrganisation, TPrismaUser, TUpdateOrganisationInput } from '../data.types.js';
+import { OrgRole, PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAdminRepo } from './interfaces/IAdminRepo.js';
 
 export class AdminRepoPostgres implements IAdminRepo {
@@ -7,6 +10,98 @@ export class AdminRepoPostgres implements IAdminRepo {
 
     constructor(prismaClient: PrismaClient) {
         this.prismaClient = prismaClient;
+    }
+
+    async listAllUsers(): Promise<TPrismaUser[]> {
+        const cachedUsers = await cacheService.get<TCachedPrismaUser[]>(USERS_LIST_CACHE_KEY);
+        if(cachedUsers) {
+            return cachedUsers.map((user) => ({
+                ...user,
+                createdAt: new Date(user.createdAt),
+                updatedAt: new Date(user.updatedAt)
+            }));
+        }
+
+        const allUsers = await this.prismaClient.user.findMany({
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+
+        await cacheService.set(USERS_LIST_CACHE_KEY, allUsers, USERS_LIST_CACHE_TTL_SECONDS);
+        return allUsers;
+    }
+
+    async listAllOrganisations(skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>> {
+        const [items, total] = await Promise.all([
+            this.prismaClient.organisation.findMany({
+                orderBy: {
+                    id: 'asc'
+                },
+                skip,
+                take: limit
+            }),
+            this.prismaClient.organisation.count()
+        ]);
+
+        return { items, total };
+    }
+
+    async countOrgOwners(orgId: number): Promise<number> {
+        return this.prismaClient.orgMember.count({
+            where: {
+                orgId,
+                role: OrgRole.OWNER
+            }
+        });
+    }
+
+    async updateOrganisation(orgId: number, data: TUpdateOrganisationInput): Promise<TPrismaOrganisation | null> {
+        const existing = await this.prismaClient.organisation.findUnique({
+            where: {
+                id: orgId
+            },
+            select: {
+                id: true
+            }
+        });
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.organisation.update({
+            where: {
+                id: orgId
+            },
+            data
+        });
+    }
+
+    async deleteOrganisation(orgId: number): Promise<boolean> {
+        const existing = await this.prismaClient.organisation.findUnique({
+            where: {
+                id: orgId
+            },
+            select: {
+                id: true
+            }
+        });
+        if(!existing) {
+            return false;
+        }
+
+        await this.prismaClient.organisation.delete({
+            where: {
+                id: orgId
+            }
+        });
+        return true;
     }
 
     async getIncidentSummaryReport(orgId?: number): Promise<TIncidentReportSummary> {
