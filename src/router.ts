@@ -5,6 +5,7 @@ import { StatusEnum, ErrorCodeEnum } from './types/common.js';
 import { auditTrailMiddleware } from './middleware/auditTrailMiddleware.js';
 import { adminActivityAlertMiddleware } from './middleware/adminActivityAlertMiddleware.js';
 import { authRouter } from './apps/auth/router.js';
+import { adminRouter } from './apps/admin/router.js';
 
 const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.addHook('onResponse', async (request, reply) => {
@@ -17,6 +18,7 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     });
 
     server.register(healthRouter, { prefix: '/' });
+    server.register(adminRouter, { prefix: '/api/admin/v1/' });
     server.register(authRouter, { prefix: '/api/auth/v1/' });
 
     server.setErrorHandler((error: FastifyError, request, reply) => {

@@ -13,6 +13,20 @@ export enum AccessLevelEnum {
     DELETE = 'delete'
 }
 
+export enum ResourceEnum {
+    USERS = 'users',
+    ORGANISATIONS = 'orgs',
+    MEMBERS = 'members',
+    SERVICES = 'services',
+    SCHEDULES = 'schedules',
+    INCIDENTS = 'incidents',
+    TIMELINES = 'timelines',
+    RUNBOOKS = 'runbooks',
+    AUDIT_LOGS = 'audit-logs',
+    ALERTS = 'alerts',
+    REPORTS = 'reports'
+}
+
 export enum StatusEnum {
     SUCCESS = 'SUCCESS',
     FAILURE = 'FAILURE'

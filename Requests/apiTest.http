@@ -6,7 +6,7 @@
 GET {{baseUrl}}/health
 
 ### Refresh Access token
-POST {{baseUrl}}/api/auth/v1/refresh-token/
+POST {{baseUrl}}/api/auth/v1/refresh-token
 Content-Type: application/json
 
 {
@@ -46,5 +46,5 @@ Authorization: Bearer {{authToken}}
 
 
 ### GET all users
-GET {{baseUrl}}/api/auth/v1/
+GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{authToken}}
