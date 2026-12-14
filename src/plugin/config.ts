@@ -3,7 +3,7 @@ import { Ajv } from 'ajv';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Type, Static } from 'typebox';
 import { type Redis }  from 'ioredis';
-import { NodeEnvEnum, TUser } from '../types/common.js';
+import { NodeEnvEnum, OrgRoleEnum, TUser } from '../types/common.js';
 
 const ajv = new Ajv({
     allErrors: true,
@@ -66,6 +66,8 @@ declare module 'fastify' {
 
     interface FastifyRequest {
         curUser: TUser | null;
+        orgId: number | null;
+        orgRole: OrgRoleEnum | null;
     }
 }
 

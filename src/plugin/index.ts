@@ -21,6 +21,8 @@ const registerPlugins = async (server: FastifyInstance) => {
         server.log.debug('Registered config plugin');
 
         server.decorateRequest('curUser', null);
+        server.decorateRequest('orgId', null);
+        server.decorateRequest('orgRole', null);
         await server.register(sensible);
 
         await server.register(dbConnector);

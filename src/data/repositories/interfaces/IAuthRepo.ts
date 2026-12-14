@@ -1,4 +1,10 @@
-import { TAuthUserWithPassword, TCreateRefreshTokenInput, TPrismaUser, TRotateRefreshSession } from '../../data.types.js';
+import {
+    TAuthUserWithPassword,
+    TCachedOrgMembership,
+    TCreateRefreshTokenInput,
+    TPrismaUser,
+    TRotateRefreshSession
+} from '../../data.types.js';
 
 export interface IAuthRepo {
     getSuperAdminClientRoleId(): Promise<string | null>;
@@ -13,4 +19,7 @@ export interface IAuthRepo {
         newExpiresAt: Date
     ): Promise<TRotateRefreshSession | null>;
     getActiveUserAndSession(userId: string, sessionId: string): Promise<TPrismaUser | null>;
+    getUserOrgMembership(userId: string, orgId: number): Promise<TCachedOrgMembership>;
+    getOrgIdByServiceId(serviceId: number): Promise<number | null>;
+    getOrgIdByIncidentId(incidentId: number): Promise<number | null>;
 }
