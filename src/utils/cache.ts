@@ -32,6 +32,15 @@ export const getRunbookOrgCacheKey = (runbookId: string): string => `${RBAC_RUNB
 export const getReportSummaryCacheKey = (orgId?: number | null): string =>
     `${REPORTS_SUMMARY_CACHE_PREFIX}${typeof orgId === 'number' ? orgId : 'all'}`;
 
+export const invalidateReportSummaryCaches = async (orgId?: number | null): Promise<void> => {
+    const keys = [getReportSummaryCacheKey(null)];
+    if(typeof orgId === 'number') {
+        keys.push(getReportSummaryCacheKey(orgId));
+    }
+
+    await Promise.all(keys.map((key) => cacheService.delete(key)));
+};
+
 export const invalidateUserCaches = async (userId: string): Promise<void> => {
     await Promise.all([
         cacheService.delete(getAuthUserCacheKey(userId)),
@@ -47,8 +56,7 @@ export const invalidateOrgMemberCache = async (userId: string, orgId: number): P
 export const invalidateOrgRelatedCaches = async (orgId: number): Promise<void> => {
     await Promise.all([
         cacheService.deleteByPrefix(`${RBAC_ORG_MEMBER_PREFIX}${orgId}:`),
-        cacheService.delete(getReportSummaryCacheKey(orgId)),
-        cacheService.delete(getReportSummaryCacheKey(null))
+        invalidateReportSummaryCaches(orgId)
     ]);
 };
 

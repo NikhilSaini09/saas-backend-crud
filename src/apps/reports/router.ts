@@ -11,7 +11,7 @@ import { authenticateUserMiddleware } from '../../middleware/authenticateUserMid
 import { checkAccessMiddleware } from '../../middleware/checkAccessMiddleware.js';
 import { AccessLevelEnum, OrgIdQuerySchema, ResourceEnum } from '../../types/common.js';
 import { generateReportHandler } from './handlers/GenerateReportHandler.js';
-import { getReportSummaryHandler } from './handlers/GetReortSummaryHandler.js';
+import { getReportSummaryHandler } from './handlers/GetReportSummaryHandler.js';
 import { getReportJobStatusHandler } from './handlers/GetReportJobStatusHandler.js';
 
 const reportRoutes: RouteOptions[] = [

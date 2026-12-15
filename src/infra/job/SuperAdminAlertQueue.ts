@@ -1,6 +1,12 @@
 import { TSuperAdminAlert } from '../../apps/admin/admin.types.js';
 import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
-import { SUPER_ADMIN_ALERT_BATCH_SIZE, SUPER_ADMIN_ALERT_BUFFER_KEY, SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS } from '../../types/constants.js';
+import { cacheService } from '../cache/CacheService.js';
+import {
+    REPORTS_SUMMARY_CACHE_PREFIX,
+    SUPER_ADMIN_ALERT_BATCH_SIZE,
+    SUPER_ADMIN_ALERT_BUFFER_KEY,
+    SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS
+} from '../../types/constants.js';
 import { BufferedBatchQueue } from './BufferedBatchQueue.js';
 import { JobTypes } from './job.types.js';
 
@@ -14,11 +20,16 @@ export class SuperAdminAlertQueue extends BufferedBatchQueue<TSuperAdminAlert> {
             flushIntervalMs: SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS,
             insertBatch: async (items: TSuperAdminAlert[]) => {
                 const mongoRepo = MongoDbRepoProvider.getMongoDbRepo();
-                return mongoRepo.createSuperAdminAlertBatch(items);
+                const insertedCount = await mongoRepo.createSuperAdminAlertBatch(items);
+                if(insertedCount > 0) {
+                    await cacheService.deleteByPrefix(REPORTS_SUMMARY_CACHE_PREFIX);
+                }
+                return insertedCount;
             },
             fallbackInsertOne: async (item: TSuperAdminAlert) => {
                 const mongoRepo = MongoDbRepoProvider.getMongoDbRepo();
                 await mongoRepo.createSuperAdminAlert(item);
+                await cacheService.deleteByPrefix(REPORTS_SUMMARY_CACHE_PREFIX);
             }
         });
     }

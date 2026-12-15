@@ -21,10 +21,10 @@ A TypeScript + Fastify backend service for **Incident Management**, **On-Call Sc
 
 ```text
 src/
-├── apps/                  # Modular HTTP domains (types, helpers, handlers, routes, router)
+├── apps/                  # Modular HTTP domains (types, helpers, handlers, router)
 │   ├── admin/             # Super-admin platform & observability endpoints (/api/admin/v1)
 │   ├── auth/              # Register, login, refresh rotation, logout, /me (/api/auth/v1)
-│   ├── orgs/              # Organisations, memberships, org audit logs (/api/orgs/v1)
+│   ├── organisations/     # Organisations, memberships, org audit logs (/api/orgs/v1)
 │   ├── services/          # Services & on-call schedules (/api/services/v1)
 │   ├── incidents/         # Incident lifecycle & Mongo timelines (/api/incidents/v1)
 │   ├── runbooks/          # Runbooks CRUD & execution logging (/api/runbooks/v1)
@@ -32,14 +32,14 @@ src/
 ├── data/
 │   ├── factories/         # Repository singleton providers
 │   ├── models/            # Prisma schema + migrations and Mongoose models
-│   ├── repositories/      # Strictly database/ORM queries (+ read cache-aside)
+│   ├── repositories/      # Consolidated Postgres & MongoDB repositories (+ read cache-aside)
 │   └── scripts/           # Realistic database seed script (fake_data_insertion.ts)
+├── helpers/               # Shared RBAC evaluation and org-resolution helpers
 ├── infra/
 │   ├── cache/             # Redis client wrapper + Lua atomic list batching
 │   └── job/               # BullMQ base queues/workers & buffered batch workers
 ├── middleware/            # Auth, SuperAdmin, RBAC access check, audit trail & alert hooks
 ├── plugin/                # Env config, DB connector, crypto, workers, Swagger, rate limit
-├── service/               # Business logic layer (decoupled from Fastify transport)
 ├── types/                 # Shared enums, constants, common TypeBox schemas/types
 └── utils/                 # Shared utilities (errors, pagination, slugs, Redis key helpers)
 ```
@@ -154,8 +154,9 @@ A multi-stage `Dockerfile` and `docker-compose.yml` are included to run PostgreS
 ## RBAC Permission Summary
 
 - **`SUPER_ADMIN`:** Bypasses org permission matrix (`checkSuperAdminMiddleware` guards `/api/admin/v1/*`; `checkAccessMiddleware` fast-paths verified super admins).
-- **`OWNER`:** Full org CRUD (including org delete), members, services, schedules, incidents, timelines, runbooks, org audit logs (`READ`), reports (`CREATE`, `READ`).
-- **`ADMIN`:** Same as `OWNER` except cannot delete the organisation or delete timeline entries.
+- **Org Creation (`POST /api/orgs/v1`):** Any active authenticated user can create a new organisation and automatically become its `OWNER`.
+- **`OWNER`:** Full org CRUD (including org delete and managing `OWNER` memberships), members, services, schedules, incidents, timelines, runbooks, org audit logs (`READ`), reports (`CREATE`, `READ`).
+- **`ADMIN`:** Same as `OWNER` except cannot delete the organisation, delete timeline entries, or assign/modify `OWNER` memberships.
 - **`RESPONDER`:** Read org/members/services/schedules/reports; `CREATE`/`READ`/`UPDATE` on incidents & timelines; `READ`/`UPDATE` (execute) on runbooks.
 - **`VIEWER`:** `READ`-only access across org resources (no org audit-log access or write mutations).
 
@@ -163,5 +164,5 @@ A multi-stage `Dockerfile` and `docker-compose.yml` are included to run PostgreS
 
 ## Rate Limiting & Logging
 
-- **Rate Limiting (`@fastify/rate-limit`):** `100 req/min` globally (backed by Redis when connected, in-memory fallback otherwise), `10 req/min` on `POST /api/auth/v1/register` and `POST /api/auth/v1/login`, and `20 req/min` on `POST /api/auth/v1/refresh-token/`. `/health`, `/docs`, and `/admin/queues` are excluded.
+- **Rate Limiting (`@fastify/rate-limit`):** `100 req/min` globally (backed by Redis when connected, in-memory fallback otherwise), and `20 req/min` on `POST /api/auth/v1/register`, `POST /api/auth/v1/login`, and `POST /api/auth/v1/refresh-token`. `/health`, `/docs`, and `/admin/queues` are excluded.
 - **Logging (`src/logger.ts`):** Unified `appLogger` shared with Fastify (`loggerInstance: appLogger`). Writes JSON logs with secret redaction to `stdout` in all environments and additionally to `./logs/app.log` when `NODE_ENV !== 'production'`.

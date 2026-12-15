@@ -8,6 +8,7 @@ import { cacheService } from '../../../infra/cache/CacheService.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../../../types/constants.js';
 import { StatusEnum } from '../../../types/common.js';
 import { handleRouteError } from '../../../utils/common.js';
+import { getRevokedSessionCacheKey } from '../../../utils/cache.js';
 
 
 export const refreshHandler = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -24,7 +25,7 @@ export const refreshHandler = async (request: FastifyRequest, reply: FastifyRepl
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }
 
-        await cacheService.set(`auth:revoked_sid:${rotated.previousSessionId}`, true, ACCESS_TOKEN_TTL_SECONDS);
+        await cacheService.set(getRevokedSessionCacheKey(rotated.previousSessionId), true, ACCESS_TOKEN_TTL_SECONDS);
 
         const user = toSafeUser(rotated.user);
         const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(request.server, user, rotated.newSessionId);

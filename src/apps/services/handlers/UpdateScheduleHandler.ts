@@ -9,7 +9,7 @@ import {
     TUpdateScheduleBody
 } from '../service.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import { parseDateRange } from '../helpers/dataRangeParser.js';
+import { parseDateRange } from '../helpers/dateRangeParser.js';
 
 export const updateScheduleHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {

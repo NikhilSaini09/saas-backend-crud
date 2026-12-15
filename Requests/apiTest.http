@@ -164,7 +164,7 @@ Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
 
 {
-    "isSuspended": false
+    "isSuspended": true
 }
 
 ###
@@ -173,7 +173,7 @@ Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
 
 {
-    "isSuspended": true
+    "isSuspended": false
 }
 
 ### SuperAdmin: List Platform Audit Logs (200)
@@ -200,7 +200,7 @@ Authorization: Bearer {{superAdminToken}}
 ###
 
 
-### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)   -- 403
+### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)
 # @name createOrg
 POST {{baseUrl}}/api/orgs/v1
 Content-Type: application/json
@@ -222,7 +222,7 @@ Authorization: Bearer {{aliceToken}}
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{tempUserToken}}
 
-### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)    -- 403
+### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{danaToken}}
 
@@ -235,7 +235,7 @@ Authorization: Bearer {{danaToken}}
     "name": "Hijacked Org Name"
 }
 
-### Bob (ADMIN) Updates Own Org Name (200)         -- 403
+### Bob (ADMIN) Updates Own Org Name (200)
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Content-Type: application/json
 Authorization: Bearer {{bobToken}}
@@ -248,11 +248,11 @@ Authorization: Bearer {{bobToken}}
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{bobToken}}
 
-### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)    -- 403
+### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members?page=1&limit=20
 Authorization: Bearer {{charlieToken}}
 
-### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)   -- 403
+### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)
 POST {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members
 Content-Type: application/json
 Authorization: Bearer {{aliceToken}}
@@ -262,7 +262,16 @@ Authorization: Bearer {{aliceToken}}
     "role": "VIEWER"
 }
 
-### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)   -- 403
+### RBAC Denial: Bob (ADMIN) Cannot Promote Member to OWNER (403)
+PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "role": "OWNER"
+}
+
+### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
 Content-Type: application/json
 Authorization: Bearer {{aliceToken}}
@@ -271,7 +280,7 @@ Authorization: Bearer {{aliceToken}}
     "role": "RESPONDER"
 }
 
-### SuperAdmin Overrides Member Role via Admin Alert Route (200)    - NF
+### SuperAdmin Overrides Member Role via Admin Alert Route (200)
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/members/{{tempUserId}}/role
 Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
@@ -280,7 +289,7 @@ Authorization: Bearer {{superAdminToken}}
     "role": "ADMIN"
 }
 
-### Alice (OWNER) Removes Temp Tester From Respo Org (200)     -- 403
+### Alice (OWNER) Removes Temp Tester From Respo Org (200)
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
 Authorization: Bearer {{aliceToken}}
 

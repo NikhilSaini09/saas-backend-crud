@@ -5,7 +5,8 @@ import {
     getIncidentOrgCacheKey,
     getOrgMemberCacheKey,
     getScheduleOrgCacheKey,
-    getServiceOrgCacheKey
+    getServiceOrgCacheKey,
+    getSuperAdminCacheKey
 } from '../../utils/cache.js';
 import {
     TAuthUserWithPassword,
@@ -64,7 +65,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async isUserSuperAdmin(userId: string): Promise<boolean> {
-        const cacheKey = `auth:is_super_admin:${userId}`;
+        const cacheKey = getSuperAdminCacheKey(userId);
         const cached = await cacheService.get<boolean>(cacheKey);
         if(cached !== null) {
             return cached;

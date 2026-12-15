@@ -7,8 +7,7 @@ import { TCreateIncidentBody, TCreateIncidentResponse } from '../incident.types.
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { MongoDbRepoProvider } from '../../../data/factories/MongoDbRepoProvider.js';
 import { Severity } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
-import { getReportSummaryCacheKey } from '../../../utils/cache.js';
-import { cacheService } from '../../../infra/cache/CacheService.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 
 export const createIncidentHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -58,7 +57,7 @@ export const createIncidentHandler = async (request: FastifyRequest, reply: Fast
                 actorUserId: request.curUser.id,
                 message: 'Duplicate alert payload collapsed into active incident.',
                 metadata: {
-                    fingerprint,
+                    fingerprint: nfingerprint,
                     source: source ?? 'API',
                     rawPayload: rawPayload ?? null
                 }
@@ -73,11 +72,7 @@ export const createIncidentHandler = async (request: FastifyRequest, reply: Fast
                 }
             };
 
-            const statusCode = true
-                ? httpConstants.HTTP_STATUS_OK
-                : httpConstants.HTTP_STATUS_CREATED;
-
-            return reply.status(statusCode).send(response);
+            return reply.status(httpConstants.HTTP_STATUS_OK).send(response);
         }
 
         let nassigneeId: string | null = null;
@@ -111,16 +106,13 @@ export const createIncidentHandler = async (request: FastifyRequest, reply: Fast
                 ? `Incident triggered via ${source ?? 'API'} and assigned to ${assigneeId}.`
                 : `Incident triggered via ${source ?? 'API'}.`,
             metadata: {
-                fingerprint,
+                fingerprint: nfingerprint,
                 source: source ?? 'API',
                 rawPayload: rawPayload ?? null
             }
         });
 
-        await Promise.all([
-            cacheService.delete(getReportSummaryCacheKey(orgId)),
-            cacheService.delete(getReportSummaryCacheKey(null))
-        ]);
+        await invalidateReportSummaryCaches(orgId);
 
         const response: TCreateIncidentResponse = {
             status: StatusEnum.SUCCESS,
@@ -131,11 +123,7 @@ export const createIncidentHandler = async (request: FastifyRequest, reply: Fast
             }
         };
 
-        const statusCode = false
-            ? httpConstants.HTTP_STATUS_OK
-            : httpConstants.HTTP_STATUS_CREATED;
-
-        return reply.status(statusCode).send(response);
+        return reply.status(httpConstants.HTTP_STATUS_CREATED).send(response);
     } catch(error) {
         return handleRouteError(error, request, reply, 'createIncidentHandler');
     }

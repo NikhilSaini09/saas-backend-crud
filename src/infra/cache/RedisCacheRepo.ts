@@ -80,13 +80,17 @@ export class RedisCacheRepository implements ICacheRepository {
     private async scanAndDelete(pattern: string, cursor = '0'): Promise<void> {
         if(!this.redis || !this.isReady()) return;
 
-        const [nextCursor, keys] = await this.redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
-        if(keys.length > 0) {
-            await this.redis.unlink(...keys);
-        }
+        try {
+            const [nextCursor, keys] = await this.redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+            if(keys.length > 0) {
+                await this.redis.unlink(...keys);
+            }
 
-        if(nextCursor !== '0') {
-            await this.scanAndDelete(pattern, nextCursor);
+            if(nextCursor !== '0') {
+                await this.scanAndDelete(pattern, nextCursor);
+            }
+        } catch(error) {
+            appLogger.warn({ error, pattern }, 'Failed to scan and delete keys from Redis.');
         }
     }
 
@@ -189,7 +193,11 @@ export class RedisCacheRepository implements ICacheRepository {
 
     async delete(key: string): Promise<void> {
         if(!this.isReady() || !this.redis) return;
-        await this.redis.del(this.formatCacheKey(key));
+        try {
+            await this.redis.del(this.formatCacheKey(key));
+        } catch(error) {
+            appLogger.warn({ error, key }, 'Failed to delete cached key from Redis.');
+        }
     }
 
     async deleteByPrefix(prefix: string): Promise<void> {
