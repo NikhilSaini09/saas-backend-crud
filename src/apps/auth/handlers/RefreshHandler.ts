@@ -1,17 +1,14 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
-import { appLogger } from '../../../logger.js';
-import { unauthorizedErrorResponse, unexpectedInternalServerErrorResponse } from '../../../middleware/commonResponses.js';
+import { unauthorizedErrorResponse } from '../../../middleware/commonResponses.js';
 import { TAuthTokenResult, TRefreshBody } from '../auth.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { generateRefreshToken, issueEncryptedAccessToken, toSafeUser } from '../helpers/tokenHelper.js';
 import { cacheService } from '../../../infra/cache/CacheService.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../../../types/constants.js';
 import { StatusEnum } from '../../../types/common.js';
+import { handleRouteError } from '../../../utils/common.js';
 
-const refreshLogger = appLogger.child({
-    logPrefix: 'refreshHandler'
-});
 
 export const refreshHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -45,7 +42,6 @@ export const refreshHandler = async (request: FastifyRequest, reply: FastifyRepl
 
         return reply.status(httpConstants.HTTP_STATUS_OK).send(response);
     } catch(error) {
-        refreshLogger.error(error, 'Unexpected error occurred in refreshHandler.');
-        return reply.status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR).send(unexpectedInternalServerErrorResponse);
+        return handleRouteError(error, request, reply, 'refreshHandler');
     }
 };

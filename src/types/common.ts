@@ -63,6 +63,20 @@ export enum SeverityEnum {
     SEV4 = 'SEV4'
 }
 
+export enum ServiceTierEnum {
+    CRITICAL = 'CRITICAL',
+    STANDARD = 'STANDARD',
+    INTERNAL = 'INTERNAL'
+}
+
+export enum IncidentStatusEnum {
+    TRIGGERED = 'TRIGGERED',
+    ACKNOWLEDGED = 'ACKNOWLEDGED',
+    ESCALATED = 'ESCALATED',
+    MITIGATED = 'MITIGATED',
+    RESOLVED = 'RESOLVED'
+}
+
 export enum RunbookStepTypeEnum {
     HTTP_CHECK = 'HTTP_CHECK',
     SHELL_COMMAND = 'SHELL_COMMAND',
@@ -87,7 +101,9 @@ export enum ErrorCodeEnum {
     INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR',
     INPUT_VALIDATION_FAILED = 'INPUT_VALIDATION_FAILED',
     NOT_FOUND = 'NOT_FOUND',
-    BAD_REQUEST = 'BAD_REQUEST'
+    BAD_REQUEST = 'BAD_REQUEST',
+    CONFLICT = 'CONFLICT',
+    QUOTA_EXCEEDED = 'QUOTA_EXCEEDED'
 }
 
 export const AnySchema = Type.Any();
@@ -113,3 +129,45 @@ export const ErrorResultSchema = Type.Object({
     result: Type.Optional(Type.Null())
 });
 export type TErrorResult = Static<typeof ErrorResultSchema>;
+
+export const PaginationQuerySchema = Type.Object({
+    page: Type.Optional(Type.Integer({ minimum: 1 })),
+    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 }))
+});
+export type TPaginationQuery = Static<typeof PaginationQuerySchema>;
+
+export const PaginationMetaSchema = Type.Object({
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+    total: Type.Integer({ minimum: 0 }),
+    totalPages: Type.Integer({ minimum: 0 })
+});
+export type TPaginationMeta = Static<typeof PaginationMetaSchema>;
+
+export const SuccessMessageResultSchema = Type.Object({
+    status: Type.Enum(StatusEnum),
+    result: Type.Object({
+        message: Type.String()
+    })
+});
+export type TSuccessMessageResult = Static<typeof SuccessMessageResultSchema>;
+
+export const OrgIdParamSchema = Type.Object({
+    orgId: Type.Integer({ minimum: 1 })
+});
+export type TOrgIdParam = Static<typeof OrgIdParamSchema>;
+
+export const ServiceIdParamSchema = Type.Object({
+    serviceId: Type.Integer({ minimum: 1 })
+});
+export type TServiceIdParam = Static<typeof ServiceIdParamSchema>;
+
+export const IncidentIdParamSchema = Type.Object({
+    incidentId: Type.Integer({ minimum: 1 })
+});
+export type TIncidentIdParam = Static<typeof IncidentIdParamSchema>;
+
+export const OrgIdQuerySchema = Type.Object({
+    orgId: Type.Optional(Type.Integer({ minimum: 1 }))
+});
+export type TOrgIdQuery = Static<typeof OrgIdQuerySchema>;

@@ -13,6 +13,9 @@ export const buildServer = async (): Promise<FastifyInstance> => {
 
     const server = Fastify({
         logger: loggerConfig,
+        routerOptions: {
+            ignoreTrailingSlash: true
+        },
         logController: new LogController({
             disableRequestLogging: nodeEnv === NodeEnvEnum.PRODUCTION || nodeEnv === NodeEnvEnum.STAGING,
         })

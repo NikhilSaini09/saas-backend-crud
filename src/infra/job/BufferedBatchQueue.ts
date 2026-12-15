@@ -8,7 +8,7 @@ export class BufferedBatchQueue<T> extends BaseQueue {
 
     constructor(config: TBufferedBatchQueueConfig<T>) {
         super(config.queueName, {
-            removeOnComplete: true,
+            removeOnComplete: false,
             removeOnFail: { age: 86400 }
         });
         this.config = config;
@@ -50,7 +50,7 @@ export class BufferedBatchQueue<T> extends BaseQueue {
                 { trigger: 'delayed' } satisfies JobTypes.TFlushBatchJobData,
                 {
                     delay: this.config.flushIntervalMs,
-                    removeOnComplete: true
+                    removeOnComplete: false
                 }
             );
         } catch(error) {
@@ -66,7 +66,7 @@ export class BufferedBatchQueue<T> extends BaseQueue {
             await this.addJobToQueue(
                 this.config.jobType,
                 { trigger: 'threshold' } satisfies JobTypes.TFlushBatchJobData,
-                { jobId: `${this.config.jobType}:immediate`, removeOnComplete: true }
+                { jobId: `${this.config.jobType}:immediate`, removeOnComplete: false }
             );
         } catch(error) {
             appLogger.warn(
