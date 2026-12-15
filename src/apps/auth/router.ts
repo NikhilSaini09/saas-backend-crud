@@ -1,9 +1,32 @@
 import { FastifyInstance, FastifyPluginAsync, HTTPMethods, RouteOptions } from 'fastify';
-import { LoginBodySchema, AuthTokenResultSchema, RefreshBodySchema } from './auth.types.js';
+import {
+    LoginBodySchema,
+    AuthTokenResultSchema,
+    RefreshBodySchema,
+    RegisterBodySchema,
+    MyProfileResultSchema
+} from './auth.types.js';
 import { loginHandler } from './handlers/LoginHandler.js';
 import { refreshHandler } from './handlers/RefreshHandler.js';
+import { registerHandler } from './handlers/RegisterHandler.js';
+import { SuccessMessageResultSchema } from '../../types/common.js';
+import { authenticateUserMiddleware } from '../../middleware/authenticateUserMiddleware.js';
+import { logoutHandler } from './handlers/LogoutHandler.js';
+import { myProfileHandler } from './handlers/MyProfileHandler.js';
 
 const authRoutes: RouteOptions[] = [
+    {
+        method: 'POST' as HTTPMethods,
+        url: '/register',
+        schema: {
+            body: RegisterBodySchema,
+            response: {
+                201: AuthTokenResultSchema
+            }
+        },
+        preHandler: [],
+        handler: registerHandler
+    },
     {
         method: 'POST' as HTTPMethods,
         url: '/login',
@@ -27,6 +50,28 @@ const authRoutes: RouteOptions[] = [
         },
         preHandler: [],
         handler: refreshHandler
+    },
+    {
+        method: 'POST' as HTTPMethods,
+        url: '/logout',
+        schema: {
+            response: {
+                200: SuccessMessageResultSchema
+            }
+        },
+        preHandler: [authenticateUserMiddleware],
+        handler: logoutHandler
+    },
+    {
+        method: 'GET' as HTTPMethods,
+        url: '/me',
+        schema: {
+            response: {
+                200: MyProfileResultSchema
+            }
+        },
+        preHandler: [authenticateUserMiddleware],
+        handler: myProfileHandler
     }
 ];
 

@@ -1,15 +1,11 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { constants as httpConstants } from 'http2';
-import { appLogger } from '../../../logger.js';
-import { unauthorizedErrorResponse, unexpectedInternalServerErrorResponse } from '../../../middleware/commonResponses.js';
+import { unauthorizedErrorResponse } from '../../../middleware/commonResponses.js';
 import type { TAuthTokenResult, TLoginBody } from '../auth.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { StatusEnum } from '../../../types/common.js';
 import { generateRefreshToken, issueEncryptedAccessToken, toSafeUser } from '../helpers/tokenHelper.js';
-
-const loginLogger = appLogger.child({
-    logPrefix: 'loginHandler'
-});
+import { handleRouteError } from '../../../utils/common.js';
 
 export const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -51,7 +47,6 @@ export const loginHandler = async (request: FastifyRequest, reply: FastifyReply)
 
         return reply.status(httpConstants.HTTP_STATUS_OK).send(response);
     } catch(error) {
-        loginLogger.error(error, 'Unexpected error occurred in loginHandler.');
-        return reply.status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR).send(unexpectedInternalServerErrorResponse);
+        return handleRouteError(error, request, reply, 'loginHandler');
     }
 };

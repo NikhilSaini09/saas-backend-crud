@@ -48,3 +48,21 @@ Authorization: Bearer {{authToken}}
 ### GET all users
 GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{authToken}}
+
+
+### Login as Super Admin (200)
+# @name loginSuperAdmin
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "superadmin@platform.dev",
+    "password": "SuperSecret123!"
+}
+
+###
+@superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
+
+### SuperAdmin: List All Users (200)
+GET {{baseUrl}}/api/admin/v1/users
+Authorization: Bearer {{superAdminToken}}
