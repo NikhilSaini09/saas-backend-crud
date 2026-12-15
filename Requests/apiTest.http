@@ -1,54 +1,26 @@
 @baseUrl = http://localhost:4000
-@authToken = ISOKrpXMuqxI7_uH.VyBIPw_F-uY4_gNtWvuYEQ.QBBBWn5sDVrSGmNhz4djemOg7LZwH42sBWKW0gAZAj8oDzGwqU6rkCdgMOL4jPXlTUHx_EEI4n9ajQRYu0K_Tp1l9nR2fhVuepaRE_8sTEgFSA5CyxxCbPxIy9zYGNSVyWt8qZ-NZk5OGGUCMCG-rTYEHeh3_Cqf1Utju00FM-GFVj0XEud6fvtS4KgkN2eisE1wvYnuD3XIEikPdiPHvnVsftXAIVAy4MSdU6U08YUPL4-HwmUCs-a5OJZRxHi4VsEXuTCHTDsW7sghZ1SCD9bQuZJZ3wUHAd09uWUSnu49LN-_4MdynwQ2s3A6XmjZ91gyjegB53A2fZ0rdJS-YyM3tiXPeWzqJm8wtVDffULR4WYNjp-kCFBdnGic3_kHEeBo4Vada3eBmrRo6M3T_aJisI3n1zok9jllQ3Fmk_n-UR8HfUF3uXwy73_aV8WLYBKJOg5eip20AnGaOr9S9GFKLAHxopc2QxbiHR4E1eW9fXn3gcyM2lhDQmJeLZ1hEJ9dmE0
-@refreshToken = 04b9dbda0baf0d34f897419ee6639e310a28a3d4de47b4b74faeb44a819c157c4bb6d73c0972baf20ba8d4a21d181a3c
+@respoOrgId = 32
+@respoServiceId = 1
+@respoIncidentId = 1
+
+###
+### 1. HEALTH & AUTHENTICATION
+### 
+
 
 ### Health Check
 GET {{baseUrl}}/health
 
-### Refresh Access token
-POST {{baseUrl}}/api/auth/v1/refresh-token
+### Register New User (201)
+# @name registerUser
+POST {{baseUrl}}/api/auth/v1/register
 Content-Type: application/json
 
 {
-    "email": "superadmin@platform.dev",
-    "refreshToken": "{{refreshToken}}"
+    "name": "Temp Tester",
+    "email": "tester.rbac@respo.dev",
+    "password": "Password123!"
 }
-
-
-### Login
-POST {{baseUrl}}/api/auth/v1/login
-Content-Type: application/json
-
-{
-    "email": "superadmin@platform.dev",
-    "password": "SuperSecret123!"
-}
-
-### Valid Echo Request
-POST {{baseUrl}}/api/echo
-Content-Type: application/json
-Authorization: Bearer {{authToken}}
-
-{
-    "message": "Fastify + TS",
-    "count": 2
-}
-
-
-### Validation Error Check
-POST {{baseUrl}}/api/echo
-Content-Type: application/json
-Authorization: Bearer {{authToken}}
-
-{
-    "message": ""
-}
-
-
-### GET all users
-GET {{baseUrl}}/api/admin/v1/users
-Authorization: Bearer {{authToken}}
-
 
 ### Login as Super Admin (200)
 # @name loginSuperAdmin
@@ -60,9 +32,596 @@ Content-Type: application/json
     "password": "SuperSecret123!"
 }
 
+### Login as Alice - Org 1 OWNER (200)
+# @name loginAlice
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "alice@respo.dev",
+    "password": "Password123!"
+}
+
+### Login as Bob - Org 1 ADMIN (200)
+# @name loginBob
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "bob@respo.dev",
+    "password": "Password123!"
+}
+
+### Login as Charlie - Org 1 RESPONDER (200)
+# @name loginCharlie
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "charlie@respo.dev",
+    "password": "Password123!"
+}
+
+### Login as Dana - Org 1 VIEWER (200)
+# @name loginDana
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "dana@respo.dev",
+    "password": "Password123!"
+}
+
+### Login as Disabled User (401)
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "disabled@respo.dev",
+    "password": "Password123!"
+}
+
 ###
 @superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
+@aliceToken = {{loginAlice.response.body.result.accessToken}}
+@bobToken = {{loginBob.response.body.result.accessToken}}
+@charlieToken = {{loginCharlie.response.body.result.accessToken}}
+@danaToken = {{loginDana.response.body.result.accessToken}}
+@tempUserToken = {{registerUser.response.body.result.accessToken}}
+@tempUserId = {{registerUser.response.body.result.user.id}}
+
+### Refresh Alice's Access Token (200)
+POST {{baseUrl}}/api/auth/v1/refresh-token/
+Content-Type: application/json
+
+{
+    "email": "alice@respo.dev",
+    "refreshToken": "{{loginAlice.response.body.result.refreshToken}}"
+}
+
+### Get Current Profile (/me) as Charlie (200)
+GET {{baseUrl}}/api/auth/v1/me
+Authorization: Bearer {{charlieToken}}
+
+### Echo Valid Request (200)
+POST {{baseUrl}}/api/echo
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "message": "Fastify + TS + RBAC",
+    "count": 2
+}
+
+### Validation Error Check on Echo (400)
+POST {{baseUrl}}/api/echo
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "message": ""
+}
+
+
+###
+### 2. Super Admin & observing
+###
+
 
 ### SuperAdmin: List All Users (200)
 GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{superAdminToken}}
+
+### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users (403)
+GET {{baseUrl}}/api/admin/v1/users
+Authorization: Bearer {{aliceToken}}
+
+### SuperAdmin: List All Organisations (200)
+GET {{baseUrl}}/api/admin/v1/orgs?page=1&limit=10
+Authorization: Bearer {{superAdminToken}}
+
+### SuperAdmin: Update Org Quota - Triggers SuperAdminAlert (200)
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/quota
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "monthlyAlertQuota": 6000
+}
+
+### RBAC Denial: Bob (ADMIN) Updating Org Quota (403)
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/quota
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "monthlyAlertQuota": 9999
+}
+
+### SuperAdmin: Suspend & Unsuspend Org (200)  -- NF
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isSuspended": false
+}
+
+### SuperAdmin: List Platform Audit Logs (200)
+GET {{baseUrl}}/api/admin/v1/audit-logs?page=1&limit=10
+Authorization: Bearer {{superAdminToken}}
+
+### SuperAdmin: List Unread SuperAdmin Alerts (200)
+# @name listSuperAdminAlerts
+GET {{baseUrl}}/api/admin/v1/alerts?page=1&limit=10
+Authorization: Bearer {{superAdminToken}}
+
+### SuperAdmin: Mark Latest Alert Read (200)
+PATCH {{baseUrl}}/api/admin/v1/alerts/{{listSuperAdminAlerts.response.body.result.items[0].id}}/read
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isRead": true
+}
+
+
+###
+### 3. Organisations & members
+###
+
+
+### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)   -- 403
+# @name createOrg
+POST {{baseUrl}}/api/orgs/v1
+Content-Type: application/json
+Authorization: Bearer {{tempUserToken}}
+
+{
+    "name": "Temp Sandbox Org",
+    "monthlyAlertQuota": 500
+}
+
+###
+@newOrgId = {{createOrg.response.body.result.organisation.id}}
+
+### List Organisations Scoped to Alice (200)
+GET {{baseUrl}}/api/orgs/v1?page=1&limit=10
+Authorization: Bearer {{aliceToken}}
+
+### RBAC Cross-Tenant Denial: Temp Tester Reading Respo Org 1 (403)
+GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
+Authorization: Bearer {{tempUserToken}}
+
+### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)    -- 403
+GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
+Authorization: Bearer {{danaToken}}
+
+### RBAC Denial: Dana (VIEWER) Updates Respo Org 1 (403)
+PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
+Content-Type: application/json
+Authorization: Bearer {{danaToken}}
+
+{
+    "name": "Hijacked Org Name"
+}
+
+### Bob (ADMIN) Updates Own Org Name (200)         -- 403
+PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "name": "Respo"
+}
+
+### RBAC Denial: Bob (ADMIN) Deletes Organisation (OWNER Only) (403)
+DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
+Authorization: Bearer {{bobToken}}
+
+### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)    -- 403
+GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members?page=1&limit=20
+Authorization: Bearer {{charlieToken}}
+
+### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)   -- 403
+POST {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "email": "tester.rbac@respo.dev",
+    "role": "VIEWER"
+}
+
+### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)   -- 403
+PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "role": "RESPONDER"
+}
+
+### SuperAdmin Overrides Member Role via Admin Alert Route (200)    - NF
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/members/{{tempUserId}}/role
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "role": "ADMIN"
+}
+
+### Alice (OWNER) Removes Temp Tester From Respo Org (200)     -- 403
+DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
+Authorization: Bearer {{aliceToken}}
+
+### Bob (ADMIN) Reads Org Audit Logs - Allowed (200)
+GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/audit-logs?page=1&limit=10
+Authorization: Bearer {{bobToken}}
+
+### RBAC Denial: Charlie (RESPONDER) Reads Org Audit Logs (403)
+GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/audit-logs
+Authorization: Bearer {{charlieToken}}
+
+###
+### 4. Services & Schedules
+###
+
+
+### Dana (VIEWER) Lists Org 1 Services (200)
+GET {{baseUrl}}/api/services/v1?orgId={{respoOrgId}}&page=1&limit=10
+Authorization: Bearer {{danaToken}}
+
+### RBAC Denial: Charlie (RESPONDER) Creates Service (403)
+POST {{baseUrl}}/api/services/v1
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "orgId": 1,
+    "name": "Unauthorized Service"
+}
+
+### Bob (ADMIN) Creates New Service (201)
+# @name createService
+POST {{baseUrl}}/api/services/v1
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "orgId": 1,
+    "name": "Notification Dispatcher",
+    "tier": "STANDARD",
+    "slaResponseMins": 15
+}
+
+###
+@newServiceId = {{createService.response.body.result.service.id}}
+
+### Get Service Details as Charlie (200)
+GET {{baseUrl}}/api/services/v1/{{newServiceId}}
+Authorization: Bearer {{charlieToken}}
+
+### Update Service Tier as Alice (200)
+PATCH {{baseUrl}}/api/services/v1/{{newServiceId}}
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "tier": "CRITICAL",
+    "slaResponseMins": 10
+}
+
+### Bob (ADMIN) Adds On-Call Schedule For Charlie (201)
+# @name createSchedule
+POST {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "userId": "{{loginCharlie.response.body.result.user.id}}",
+    "priorityLevel": 1,
+    "shiftStart": "2026-12-01T00:00:00.000Z",
+    "shiftEnd": "2026-12-31T23:59:59.000Z"
+}
+
+### Get Currently Active On-Call Responders for Respo Service 1 (200)
+GET {{baseUrl}}/api/services/v1/{{respoServiceId}}/schedules/on-call
+Authorization: Bearer {{danaToken}}
+
+### List All Schedules for New Service (200)
+GET {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules
+Authorization: Bearer {{danaToken}}
+
+### RBAC Denial: Charlie (RESPONDER) Updates Schedule (403)
+PATCH {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules/{{createSchedule.response.body.result.schedule.id}}
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "priorityLevel": 2
+}
+
+
+###
+### 5. Incidents & Timelines
+###
+
+
+### RBAC Denial: Dana (VIEWER) Creates Incident (403)
+POST {{baseUrl}}/api/incidents/v1
+Content-Type: application/json
+Authorization: Bearer {{danaToken}}
+
+{
+    "orgId": 1,
+    "serviceId": 1,
+    "title": "Viewer should not create incident",
+    "severity": "SEV3"
+}
+
+### Charlie (RESPONDER) Triggers New Incident -> Auto-Assigns Primary On-Call (201)
+# @name createIncident
+POST {{baseUrl}}/api/incidents/v1
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "orgId": 1,
+    "serviceId": {{newServiceId}},
+    "title": "Notification worker Redis timeout",
+    "fingerprint": "notif-worker:redis-timeout-01",
+    "severity": "SEV2",
+    "source": "PROMETHEUS",
+    "rawPayload": {
+        "alertname": "RedisTimeoutSpike",
+        "latencyMs": 2400
+    }
+}
+
+###
+@newIncidentId = {{createIncident.response.body.result.incident.id}}
+
+### Duplicate Alert Same Fingerprint -> Deduplicates into Active Incident (200, deduplicated: true)
+POST {{baseUrl}}/api/incidents/v1
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "orgId": 1,
+    "serviceId": {{newServiceId}},
+    "title": "Notification worker Redis timeout",
+    "fingerprint": "notif-worker:redis-timeout-01",
+    "severity": "SEV2",
+    "source": "PROMETHEUS"
+}
+
+### Dana (VIEWER) Lists & Reads Incident Details + Timeline (200)
+GET {{baseUrl}}/api/incidents/v1?orgId={{respoOrgId}}&page=1&limit=10
+Authorization: Bearer {{danaToken}}
+
+### Get New Incident Detail with Timeline (200)
+GET {{baseUrl}}/api/incidents/v1/{{newIncidentId}}
+Authorization: Bearer {{danaToken}}
+
+### Charlie (RESPONDER) Acknowledges Incident (200)
+POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/acknowledge
+Authorization: Bearer {{charlieToken}}
+
+### Charlie (RESPONDER) Adds Comment to Incident Timeline (201)
+# @name addComment
+POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "type": "COMMENT",
+    "message": "Checked Redis connection pool; restarting worker pods now."
+}
+
+###
+@commentEntryId = {{addComment.response.body.result.timeline.entries[2].id}}
+
+### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) (403)
+POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/force-close
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "message": "Responder cannot force close"
+}
+
+### Bob (ADMIN) Resolves Incident (200)
+POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/resolve
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "message": "Worker pool healthy after Redis restart."
+}
+
+### Get Seeded Incident Timelines (200)
+GET {{baseUrl}}/api/incidents/v1/{{respoIncidentId}}/timelines
+Authorization: Bearer {{danaToken}}
+
+
+###
+### 6. Runbooks
+###
+
+### RBAC Denial: Charlie (RESPONDER) Creates Runbook (403)
+POST {{baseUrl}}/api/runbooks/v1
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "orgId": 1,
+    "serviceId": {{newServiceId}},
+    "name": "Unauthorized Playbook"
+}
+
+### Bob (ADMIN) Creates Runbook (201)
+# @name createRunbook
+POST {{baseUrl}}/api/runbooks/v1
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "orgId": 1,
+    "serviceId": {{newServiceId}},
+    "name": "Notification Redis Failover Runbook",
+    "triggerSeverities": ["SEV1", "SEV2"],
+    "steps": [
+        {
+            "order": 1,
+            "title": "Check Redis Ping",
+            "stepType": "SHELL_COMMAND",
+            "config": { "command": "redis-cli ping" }
+        },
+        {
+            "order": 2,
+            "title": "Verify Health Endpoint",
+            "stepType": "HTTP_CHECK",
+            "config": { "url": "http://localhost:4000/health", "expectedStatus": 200 }
+        }
+    ]
+}
+
+###
+@newRunbookId = {{createRunbook.response.body.result.runbook.id}}
+
+### Charlie (RESPONDER) Executes Runbook on Incident -> Records Timeline Entry (200)
+POST {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}/execute
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "incidentId": {{newIncidentId}},
+    "notes": "Verified Redis recovery steps"
+}
+
+### RBAC Denial: Dana (VIEWER) Executes Runbook (403)
+POST {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}/execute
+Content-Type: application/json
+Authorization: Bearer {{danaToken}}
+
+{
+    "incidentId": {{newIncidentId}}
+}
+
+### List Runbooks for Org 1 (200)
+GET {{baseUrl}}/api/runbooks/v1?orgId={{respoOrgId}}&page=1&limit=10
+Authorization: Bearer {{danaToken}}
+
+
+###
+### 7. Reports & BullMq worker
+###
+
+
+### RBAC Denial: Charlie (RESPONDER) Triggers Report Generation (403)
+POST {{baseUrl}}/api/reports/v1/generate
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "orgId": 1
+}
+
+### Alice (OWNER) Enqueues Org Report Job via BullMQ (202)
+# @name generateOrgReport
+POST {{baseUrl}}/api/reports/v1/generate
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "orgId": 1
+}
+
+### SuperAdmin Enqueues Global Platform Report Job via BullMQ (202)
+# @name generateGlobalReport
+POST {{baseUrl}}/api/reports/v1/generate
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{}
+
+### Alice Checks BullMQ Report Job Status (200)
+GET {{baseUrl}}/api/reports/v1/jobs/{{generateOrgReport.response.body.result.jobId}}?orgId=1
+Authorization: Bearer {{aliceToken}}
+
+### Dana (VIEWER) Reads Cached Org Summary Report (200)
+GET {{baseUrl}}/api/reports/v1/summary?orgId={{respoOrgId}}
+Authorization: Bearer {{danaToken}}
+
+### SuperAdmin Reads Global Summary Report (200)
+GET {{baseUrl}}/api/reports/v1/summary
+Authorization: Bearer {{superAdminToken}}
+
+
+###
+### 8. Cleanup / Deletion & Logout
+###
+
+### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200 on non-resolved incident)
+### (Change incidentId to any open TRIGGERED/ACKNOWLEDGED incident ID to test)
+# POST {{baseUrl}}/api/incidents/v1/2/force-close
+# Content-Type: application/json
+# Authorization: Bearer {{superAdminToken}}
+#
+# {
+#     "message": "Duplicate alert closed during chaos drill"
+# }
+
+### Alice Deletes Created Runbook, Schedule, Incident, Service (200)
+DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
+Authorization: Bearer {{aliceToken}}
+
+###
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}
+Authorization: Bearer {{aliceToken}}
+
+### Alice Deletes Service -> Triggers SERVICE_DELETED SuperAdminAlert (200)
+DELETE {{baseUrl}}/api/services/v1/{{newServiceId}}
+Authorization: Bearer {{aliceToken}}
+
+### Temp Tester Deletes Their Own Sandbox Org (200)
+DELETE {{baseUrl}}/api/orgs/v1/{{newOrgId}}
+Authorization: Bearer {{tempUserToken}}
+
+### SuperAdmin Deactivates Temp Tester Account (200)
+PATCH {{baseUrl}}/api/admin/v1/users/{{tempUserId}}/deactivate
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isActive": false
+}
+
+### Alice Logs Out & Revokes Current Session (200)
+POST {{baseUrl}}/api/auth/v1/logout
+Authorization: Bearer {{aliceToken}}
+
+### Verify Revoked Token Fails /me (401)
+GET {{baseUrl}}/api/auth/v1/me
+Authorization: Bearer {{aliceToken}}
