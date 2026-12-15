@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:4000
-@respoOrgId = 32
+@respoOrgId = 1
 @respoServiceId = 1
 @respoIncidentId = 1
 
@@ -158,13 +158,22 @@ Authorization: Bearer {{bobToken}}
     "monthlyAlertQuota": 9999
 }
 
-### SuperAdmin: Suspend & Unsuspend Org (200)  -- NF
+### SuperAdmin: Suspend & Unsuspend Org (200)
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
 Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
 
 {
     "isSuspended": false
+}
+
+###
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isSuspended": true
 }
 
 ### SuperAdmin: List Platform Audit Logs (200)
