@@ -81,16 +81,8 @@ Content-Type: application/json
     "password": "Password123!"
 }
 
-###
-@superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
-@aliceToken = {{loginAlice.response.body.result.accessToken}}
-@bobToken = {{loginBob.response.body.result.accessToken}}
-@charlieToken = {{loginCharlie.response.body.result.accessToken}}
-@danaToken = {{loginDana.response.body.result.accessToken}}
-@tempUserToken = {{registerUser.response.body.result.accessToken}}
-@tempUserId = {{registerUser.response.body.result.user.id}}
-
 ### Refresh Alice's Access Token (200)
+# @name refreshAlice
 POST {{baseUrl}}/api/auth/v1/refresh-token/
 Content-Type: application/json
 
@@ -98,6 +90,19 @@ Content-Type: application/json
     "email": "alice@respo.dev",
     "refreshToken": "{{loginAlice.response.body.result.refreshToken}}"
 }
+
+###
+@superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
+@aliceToken = {{refreshAlice.response.body.result.accessToken}}
+@bobToken = {{loginBob.response.body.result.accessToken}}
+@charlieToken = {{loginCharlie.response.body.result.accessToken}}
+@danaToken = {{loginDana.response.body.result.accessToken}}
+@tempUserToken = {{registerUser.response.body.result.accessToken}}
+@tempUserId = {{registerUser.response.body.result.user.id}}
+
+### Verify Revoked Pre-Refresh Alice Token Fails /me (401)
+GET {{baseUrl}}/api/auth/v1/me
+Authorization: Bearer {{loginAlice.response.body.result.accessToken}}
 
 ### Get Current Profile (/me) as Charlie (200)
 GET {{baseUrl}}/api/auth/v1/me
@@ -129,7 +134,7 @@ Authorization: Bearer {{aliceToken}}
 
 
 ### SuperAdmin: List All Users (200)
-GET {{baseUrl}}/api/admin/v1/users
+GET {{baseUrl}}/api/admin/v1/users?page=1&limit=20
 Authorization: Bearer {{superAdminToken}}
 
 ### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users (403)
@@ -458,7 +463,24 @@ Authorization: Bearer {{charlieToken}}
 }
 
 ###
-@commentEntryId = {{addComment.response.body.result.timeline.entries[2].id}}
+@commentEntryId = {{addComment.response.body.result.timeline.entries[3].id}}
+
+### Charlie (RESPONDER) Updates Timeline Comment Entry (200)
+PATCH {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "message": "Checked Redis connection pool; restarted worker pods and monitoring recovery."
+}
+
+### RBAC Denial: Bob (ADMIN) Deletes Timeline Entry (OWNER Only) (403)
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Authorization: Bearer {{bobToken}}
+
+### Alice (OWNER) Deletes Timeline Comment Entry (200)
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Authorization: Bearer {{aliceToken}}
 
 ### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) (403)
 POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/force-close
@@ -613,6 +635,10 @@ Authorization: Bearer {{superAdminToken}}
 
 ### Alice Deletes Created Runbook, Schedule, Incident, Service (200)
 DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
+Authorization: Bearer {{aliceToken}}
+
+###
+DELETE {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules/{{createSchedule.response.body.result.schedule.id}}
 Authorization: Bearer {{aliceToken}}
 
 ###

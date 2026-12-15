@@ -37,6 +37,7 @@ const adminRoutes: RouteOptions[] = [
         method: 'GET' as HTTPMethods,
         url: '/users',
         schema: {
+            querystring: PaginationQuerySchema,
             response: {
                 200: ListUsersResponseSchema
             }

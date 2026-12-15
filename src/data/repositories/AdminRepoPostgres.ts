@@ -12,30 +12,39 @@ export class AdminRepoPostgres implements IAdminRepo {
         this.prismaClient = prismaClient;
     }
 
-    async listAllUsers(): Promise<TPrismaUser[]> {
+    async listAllUsers(skip: number, limit: number): Promise<TPaginatedResult<TPrismaUser>> {
         const cachedUsers = await cacheService.get<TCachedPrismaUser[]>(USERS_LIST_CACHE_KEY);
+        let allUsers: TPrismaUser[];
+
         if(cachedUsers) {
-            return cachedUsers.map((user) => ({
+            allUsers = cachedUsers.map((user) => ({
                 ...user,
                 createdAt: new Date(user.createdAt),
                 updatedAt: new Date(user.updatedAt)
             }));
+        } else {
+            allUsers = await this.prismaClient.user.findMany({
+                orderBy: {
+                    createdAt: 'desc'
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    systemRole: true,
+                    isActive: true,
+                    createdAt: true,
+                    updatedAt: true
+                }
+            });
+
+            await cacheService.set(USERS_LIST_CACHE_KEY, allUsers, USERS_LIST_CACHE_TTL_SECONDS);
         }
 
-        const allUsers = await this.prismaClient.user.findMany({
-            select: {
-                id: true,
-                name: true,
-                email: true,
-                systemRole: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true
-            }
-        });
-
-        await cacheService.set(USERS_LIST_CACHE_KEY, allUsers, USERS_LIST_CACHE_TTL_SECONDS);
-        return allUsers;
+        return {
+            items: allUsers.slice(skip, skip + limit),
+            total: allUsers.length
+        };
     }
 
     async listAllOrganisations(skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>> {

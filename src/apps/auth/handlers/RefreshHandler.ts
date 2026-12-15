@@ -29,6 +29,7 @@ export const refreshHandler = async (request: FastifyRequest, reply: FastifyRepl
 
         const user = toSafeUser(rotated.user);
         const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(request.server, user, rotated.newSessionId);
+        request.curUser = user;
 
         const response: TAuthTokenResult = {
             status: StatusEnum.SUCCESS,

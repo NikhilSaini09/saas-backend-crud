@@ -22,6 +22,7 @@ const inferTagFromUrl = (url: string): string => {
     return 'Health';
 };
 
+// http://localhost:4000/docs    - http://localhost:4000/docs/json
 const swaggerPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
     await server.register(swagger, {
         openapi: {

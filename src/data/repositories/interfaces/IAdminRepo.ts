@@ -8,7 +8,7 @@ import {
 } from '../../data.types.js';
 
 export interface IAdminRepo {
-    listAllUsers(): Promise<TPrismaUser[]>;
+    listAllUsers(skip: number, limit: number): Promise<TPaginatedResult<TPrismaUser>>;
     listAllOrganisations(skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>>;
     countOrgOwners(orgId: number): Promise<number>;
     updateOrganisation(orgId: number, data: TUpdateOrganisationInput): Promise<TPrismaOrganisation | null>;

@@ -41,15 +41,20 @@ export const auditTrailMiddleware = async (
 ): Promise<void> => {
     try {
         const cleanUrl = request.url.split('?')[0];
-        if(cleanUrl === '/health' || !request.curUser) {
+        const isAuthRoute = cleanUrl.startsWith('/api/auth/');
+        if(cleanUrl === '/health' || (!request.curUser && !isAuthRoute)) {
             return;
         }
 
-        const user = request.curUser as TUser;
+        const user = request.curUser as TUser | null;
         const contentType = request.headers['content-type'] || '';
         const rawBody: TAny = contentType.includes('application/json') && request.body ? request.body : {};
         const updateObject: TAny = sanitizeValue(rawBody);
-        
+        const attemptedEmail =
+            rawBody && typeof rawBody === 'object' && typeof (rawBody as Record<string, unknown>).email === 'string'
+                ? String((rawBody as Record<string, unknown>).email).trim().toLowerCase()
+                : '';
+
         const params = (request.params || {}) as Record<string, unknown>;
         const parsedParamOrgId = params.orgId ? Number(params.orgId) : NaN;
         const resolvedOrgId =
@@ -59,7 +64,7 @@ export const auditTrailMiddleware = async (
             ipAddress: request.ip,
             userAgent: request.headers[RequestHeadersEnum.USER_AGENT],
             host: request.headers[RequestHeadersEnum.HOST],
-            userId: user.id,
+            userId: user?.id ?? 'anonymous',
             method: request.method,
             path: request.routeOptions?.url || cleanUrl,
             url: request.url,
@@ -69,9 +74,9 @@ export const auditTrailMiddleware = async (
             responseStatusCode: reply?.statusCode,
             requestTimeStamp: new Date(),
             responseTimeMS: reply.elapsedTime ? Math.round(reply.elapsedTime) : 0,
-            userName: user.name,
-            userEmail: user.email,
-            userSystemRole: user.systemRole
+            userName: user?.name ?? 'Anonymous',
+            userEmail: user?.email ?? (attemptedEmail || 'anonymous'),
+            userSystemRole: user?.systemRole ?? 'ANONYMOUS'
         };
 
         await request.server.auditLogQueue.enqueue(auditLog);
