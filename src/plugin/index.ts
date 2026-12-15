@@ -40,7 +40,6 @@ const registerPlugins = async (server: FastifyInstance) => {
 
         await server.register(rateLimiterPlugin);
         await server.register(swaggerPlugin);
-
         await server.register(cryptoPlugin);
 
         await server.register(fastifyJwt, {

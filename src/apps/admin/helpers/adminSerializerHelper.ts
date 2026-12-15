@@ -2,7 +2,7 @@ import { TOrgMemberWithUser, TPrismaOrganisation } from '../../../data/data.type
 import { IAuditLogs } from '../../../data/models/audit_logs.js';
 import { ISuperAdminAlert } from '../../../data/models/super_admin_alert.js';
 import { OrgRoleEnum, SystemRoleEnum } from '../../../types/common.js';
-import { toIsoString } from '../../../utils/slugUtil.js';
+import { toIsoString } from '../../../utils/common.js';
 import {
     TAdminMemberResponse,
     TAdminOrgItem,

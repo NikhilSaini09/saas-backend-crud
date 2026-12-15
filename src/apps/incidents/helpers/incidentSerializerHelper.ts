@@ -1,6 +1,6 @@
 import { TPrismaIncident, TTimelineRecord } from '../../../data/data.types.js';
 import { IncidentStatusEnum, SeverityEnum } from '../../../types/common.js';
-import { toIsoString, toNullableIsoString } from '../../../utils/slugUtil.js';
+import { toIsoString, toNullableIsoString } from '../../../utils/common.js';
 import { TIncidentItem, TTimelineDocument } from '../incident.types.js';
 
 export const serializeIncident = (incident: TPrismaIncident): TIncidentItem => ({

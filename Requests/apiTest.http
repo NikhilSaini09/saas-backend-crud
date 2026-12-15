@@ -3,9 +3,10 @@
 @respoServiceId = 1
 @respoIncidentId = 1
 
-### ============================================================================
+###
 ### 1. HEALTH & AUTHENTICATION
-### ============================================================================
+### 
+
 
 ### Health Check
 GET {{baseUrl}}/health
@@ -71,7 +72,7 @@ Content-Type: application/json
     "password": "Password123!"
 }
 
-### Login as Disabled User - Expect 401
+### Login as Disabled User (401)
 POST {{baseUrl}}/api/auth/v1/login
 Content-Type: application/json
 
@@ -80,6 +81,7 @@ Content-Type: application/json
     "password": "Password123!"
 }
 
+###
 @superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
 @aliceToken = {{loginAlice.response.body.result.accessToken}}
 @bobToken = {{loginBob.response.body.result.accessToken}}
@@ -120,15 +122,17 @@ Authorization: Bearer {{aliceToken}}
     "message": ""
 }
 
-### ============================================================================
-### 2. SUPER ADMIN & PLATFORM OBSERVABILITY (/api/admin/v1/)
-### ============================================================================
+
+###
+### 2. Super Admin & observing
+###
+
 
 ### SuperAdmin: List All Users (200)
 GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{superAdminToken}}
 
-### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users - Expect 403
+### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users (403)
 GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{aliceToken}}
 
@@ -145,7 +149,7 @@ Authorization: Bearer {{superAdminToken}}
     "monthlyAlertQuota": 6000
 }
 
-### RBAC Denial: Bob (ADMIN) Updating Org Quota - Expect 403
+### RBAC Denial: Bob (ADMIN) Updating Org Quota (403)
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/quota
 Content-Type: application/json
 Authorization: Bearer {{bobToken}}
@@ -161,6 +165,15 @@ Authorization: Bearer {{superAdminToken}}
 
 {
     "isSuspended": false
+}
+
+###
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isSuspended": true
 }
 
 ### SuperAdmin: List Platform Audit Logs (200)
@@ -181,11 +194,13 @@ Authorization: Bearer {{superAdminToken}}
     "isRead": true
 }
 
-### ============================================================================
-### 3. ORGANISATIONS & MEMBERS (/api/orgs/v1/)
-### ============================================================================
 
-### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)
+###
+### 3. Organisations & members
+###
+
+
+### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)   -- 403
 # @name createOrg
 POST {{baseUrl}}/api/orgs/v1
 Content-Type: application/json
@@ -196,21 +211,22 @@ Authorization: Bearer {{tempUserToken}}
     "monthlyAlertQuota": 500
 }
 
+###
 @newOrgId = {{createOrg.response.body.result.organisation.id}}
 
 ### List Organisations Scoped to Alice (200)
 GET {{baseUrl}}/api/orgs/v1?page=1&limit=10
 Authorization: Bearer {{aliceToken}}
 
-### RBAC Cross-Tenant Denial: Temp Tester Reading Respo Org 1 - Expect 403
+### RBAC Cross-Tenant Denial: Temp Tester Reading Respo Org 1 (403)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{tempUserToken}}
 
-### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)
+### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)    -- 403
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{danaToken}}
 
-### RBAC Denial: Dana (VIEWER) Updates Respo Org 1 - Expect 403
+### RBAC Denial: Dana (VIEWER) Updates Respo Org 1 (403)
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Content-Type: application/json
 Authorization: Bearer {{danaToken}}
@@ -219,7 +235,7 @@ Authorization: Bearer {{danaToken}}
     "name": "Hijacked Org Name"
 }
 
-### Bob (ADMIN) Updates Own Org Name (200)
+### Bob (ADMIN) Updates Own Org Name (200)         -- 403
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Content-Type: application/json
 Authorization: Bearer {{bobToken}}
@@ -228,15 +244,15 @@ Authorization: Bearer {{bobToken}}
     "name": "Respo"
 }
 
-### RBAC Denial: Bob (ADMIN) Deletes Organisation (OWNER Only) - Expect 403
+### RBAC Denial: Bob (ADMIN) Deletes Organisation (OWNER Only) (403)
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{bobToken}}
 
-### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)
+### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)    -- 403
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members?page=1&limit=20
 Authorization: Bearer {{charlieToken}}
 
-### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)
+### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)   -- 403
 POST {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members
 Content-Type: application/json
 Authorization: Bearer {{aliceToken}}
@@ -246,7 +262,7 @@ Authorization: Bearer {{aliceToken}}
     "role": "VIEWER"
 }
 
-### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)
+### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)   -- 403
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
 Content-Type: application/json
 Authorization: Bearer {{aliceToken}}
@@ -255,7 +271,7 @@ Authorization: Bearer {{aliceToken}}
     "role": "RESPONDER"
 }
 
-### SuperAdmin Overrides Member Role via Admin Alert Route (200)
+### SuperAdmin Overrides Member Role via Admin Alert Route (200)    - NF
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/members/{{tempUserId}}/role
 Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
@@ -264,7 +280,7 @@ Authorization: Bearer {{superAdminToken}}
     "role": "ADMIN"
 }
 
-### Alice (OWNER) Removes Temp Tester From Respo Org (200)
+### Alice (OWNER) Removes Temp Tester From Respo Org (200)     -- 403
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
 Authorization: Bearer {{aliceToken}}
 
@@ -272,19 +288,20 @@ Authorization: Bearer {{aliceToken}}
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/audit-logs?page=1&limit=10
 Authorization: Bearer {{bobToken}}
 
-### RBAC Denial: Charlie (RESPONDER) Reads Org Audit Logs - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Reads Org Audit Logs (403)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/audit-logs
 Authorization: Bearer {{charlieToken}}
 
-### ============================================================================
-### 4. SERVICES & ON-CALL SCHEDULES (/api/services/v1/)
-### ============================================================================
+###
+### 4. Services & Schedules
+###
+
 
 ### Dana (VIEWER) Lists Org 1 Services (200)
 GET {{baseUrl}}/api/services/v1?orgId={{respoOrgId}}&page=1&limit=10
 Authorization: Bearer {{danaToken}}
 
-### RBAC Denial: Charlie (RESPONDER) Creates Service - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Creates Service (403)
 POST {{baseUrl}}/api/services/v1
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -307,6 +324,7 @@ Authorization: Bearer {{bobToken}}
     "slaResponseMins": 15
 }
 
+###
 @newServiceId = {{createService.response.body.result.service.id}}
 
 ### Get Service Details as Charlie (200)
@@ -344,7 +362,7 @@ Authorization: Bearer {{danaToken}}
 GET {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules
 Authorization: Bearer {{danaToken}}
 
-### RBAC Denial: Charlie (RESPONDER) Updates Schedule - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Updates Schedule (403)
 PATCH {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules/{{createSchedule.response.body.result.schedule.id}}
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -353,11 +371,13 @@ Authorization: Bearer {{charlieToken}}
     "priorityLevel": 2
 }
 
-### ============================================================================
-### 5. INCIDENTS & TIMELINES (/api/incidents/v1/)
-### ============================================================================
 
-### RBAC Denial: Dana (VIEWER) Creates Incident - Expect 403
+###
+### 5. Incidents & Timelines
+###
+
+
+### RBAC Denial: Dana (VIEWER) Creates Incident (403)
 POST {{baseUrl}}/api/incidents/v1
 Content-Type: application/json
 Authorization: Bearer {{danaToken}}
@@ -388,6 +408,7 @@ Authorization: Bearer {{charlieToken}}
     }
 }
 
+###
 @newIncidentId = {{createIncident.response.body.result.incident.id}}
 
 ### Duplicate Alert Same Fingerprint -> Deduplicates into Active Incident (200, deduplicated: true)
@@ -427,9 +448,10 @@ Authorization: Bearer {{charlieToken}}
     "message": "Checked Redis connection pool; restarting worker pods now."
 }
 
+###
 @commentEntryId = {{addComment.response.body.result.timeline.entries[2].id}}
 
-### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) (403)
 POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/force-close
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -451,11 +473,12 @@ Authorization: Bearer {{bobToken}}
 GET {{baseUrl}}/api/incidents/v1/{{respoIncidentId}}/timelines
 Authorization: Bearer {{danaToken}}
 
-### ============================================================================
-### 6. RUNBOOKS (/api/runbooks/v1/)
-### ============================================================================
 
-### RBAC Denial: Charlie (RESPONDER) Creates Runbook - Expect 403
+###
+### 6. Runbooks
+###
+
+### RBAC Denial: Charlie (RESPONDER) Creates Runbook (403)
 POST {{baseUrl}}/api/runbooks/v1
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -493,6 +516,7 @@ Authorization: Bearer {{bobToken}}
     ]
 }
 
+###
 @newRunbookId = {{createRunbook.response.body.result.runbook.id}}
 
 ### Charlie (RESPONDER) Executes Runbook on Incident -> Records Timeline Entry (200)
@@ -505,7 +529,7 @@ Authorization: Bearer {{charlieToken}}
     "notes": "Verified Redis recovery steps"
 }
 
-### RBAC Denial: Dana (VIEWER) Executes Runbook - Expect 403
+### RBAC Denial: Dana (VIEWER) Executes Runbook (403)
 POST {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}/execute
 Content-Type: application/json
 Authorization: Bearer {{danaToken}}
@@ -518,11 +542,13 @@ Authorization: Bearer {{danaToken}}
 GET {{baseUrl}}/api/runbooks/v1?orgId={{respoOrgId}}&page=1&limit=10
 Authorization: Bearer {{danaToken}}
 
-### ============================================================================
-### 7. REPORTS & BULLMQ WORKER (/api/reports/v1/)
-### ============================================================================
 
-### RBAC Denial: Charlie (RESPONDER) Triggers Report Generation - Expect 403
+###
+### 7. Reports & BullMq worker
+###
+
+
+### RBAC Denial: Charlie (RESPONDER) Triggers Report Generation (403)
 POST {{baseUrl}}/api/reports/v1/generate
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -531,7 +557,7 @@ Authorization: Bearer {{charlieToken}}
     "orgId": 1
 }
 
-### Alice (OWNER) Enqueues Org Report Job via BullMQ (202 Accepted)
+### Alice (OWNER) Enqueues Org Report Job via BullMQ (202)
 # @name generateOrgReport
 POST {{baseUrl}}/api/reports/v1/generate
 Content-Type: application/json
@@ -541,7 +567,7 @@ Authorization: Bearer {{aliceToken}}
     "orgId": 1
 }
 
-### SuperAdmin Enqueues Global Platform Report Job via BullMQ (202 Accepted)
+### SuperAdmin Enqueues Global Platform Report Job via BullMQ (202)
 # @name generateGlobalReport
 POST {{baseUrl}}/api/reports/v1/generate
 Content-Type: application/json
@@ -561,9 +587,10 @@ Authorization: Bearer {{danaToken}}
 GET {{baseUrl}}/api/reports/v1/summary
 Authorization: Bearer {{superAdminToken}}
 
-### ============================================================================
-### 8. CLEANUP / DELETION ALERT TESTS & LOGOUT
-### ============================================================================
+
+###
+### 8. Cleanup / Deletion & Logout
+###
 
 ### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200 on non-resolved incident)
 ### (Change incidentId to any open TRIGGERED/ACKNOWLEDGED incident ID to test)
@@ -579,6 +606,7 @@ Authorization: Bearer {{superAdminToken}}
 DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
 Authorization: Bearer {{aliceToken}}
 
+###
 DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}
 Authorization: Bearer {{aliceToken}}
 
@@ -603,6 +631,6 @@ Authorization: Bearer {{superAdminToken}}
 POST {{baseUrl}}/api/auth/v1/logout
 Authorization: Bearer {{aliceToken}}
 
-### Verify Revoked Token Fails /me -> Expect 401
+### Verify Revoked Token Fails /me (401)
 GET {{baseUrl}}/api/auth/v1/me
 Authorization: Bearer {{aliceToken}}

@@ -6,7 +6,7 @@ import { auditTrailMiddleware } from './middleware/auditTrailMiddleware.js';
 import { adminActivityAlertMiddleware } from './middleware/adminActivityAlertMiddleware.js';
 import { authRouter } from './apps/auth/router.js';
 import { adminRouter } from './apps/admin/router.js';
-import { orgRouter } from './apps/orgs/router.js';
+import { orgRouter } from './apps/organisations/router.js';
 import { serviceRouter } from './apps/services/router.js';
 import { incidentRouter } from './apps/incidents/router.js';
 import { runbookRouter } from './apps/runbooks/router.js';

@@ -1,5 +1,5 @@
 import { TRunbookRecord } from '../../../data/data.types.js';
-import { toIsoString } from '../../../utils/slugUtil.js';
+import { toIsoString } from '../../../utils/common.js';
 import { TRunbookItem } from '../runbook.types.js';
 
 export const serializeRunbook = (runbook: TRunbookRecord): TRunbookItem => ({

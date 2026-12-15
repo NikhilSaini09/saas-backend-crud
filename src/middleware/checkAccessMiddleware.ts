@@ -1,24 +1,14 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { AccessLevelEnum, ErrorCodeEnum, ResourceEnum, SystemRoleEnum, TErrorResult, TUser } from '../types/common.js';
 import { constants as httpConstants } from 'http2';
-import {
-    createErrorResponse,
-    unexpectedInternalServerErrorResponse,
-    userMissingErrorResponse
-} from './commonResponses.js';
+import { createErrorResponse, unexpectedInternalServerErrorResponse, userMissingErrorResponse } from './commonResponses.js';
 import { AuthRepoProvider } from '../data/factories/AuthRepoProvider.js';
-import {
-    evaluateOrgResourceAccess,
-    extractResourceFromPath,
-    isAnyOrgRoleAllowed,
-    resolveOrgIdFromRequest,
-    VALID_RESOURCES
-} from './helpers/rbacHelper.js';
+import { evaluateOrgResourceAccess, extractResourceFromPath, isAnyOrgRoleAllowed, resolveOrgIdFromRequest, VALID_RESOURCES } from '../helpers/rbacHelper.js';
 
 export const checkAccessMiddleware = (requiredAccess: AccessLevelEnum, resource?: ResourceEnum) => {
     return async (request: FastifyRequest, reply: FastifyReply) => {
         try {
-            const user: TUser | null = request.curUser;
+            const user: TUser = request.curUser as TUser;
             if(!user) {
                 return reply.status(httpConstants.HTTP_STATUS_FORBIDDEN).send(userMissingErrorResponse);
             }

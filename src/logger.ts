@@ -32,11 +32,8 @@ const valuesToBeRedactInLogs = [
     'ENCRYPTION_SECRET'
 ];
 
-const logLevel = process.env.NODE_ENV === 'development' ? 'debug' : 'info';
-const isProduction = process.env.NODE_ENV === 'production';
-
 export const loggerConfig: LoggerOptions = {
-    level: logLevel,
+    level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
     base: undefined,
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: {
@@ -46,12 +43,15 @@ export const loggerConfig: LoggerOptions = {
 };
 
 const logStreams: pino.StreamEntry[] = [
-    { level: logLevel, stream: process.stdout }
+    {
+        level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
+        stream: process.stdout
+    }
 ];
 
-if(!isProduction) {
+if(process.env.NODE_ENV !== 'production') {
     logStreams.push({
-        level: logLevel,
+        level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
         stream: pino.destination({
             dest: './logs/app.log',
             mkdir: true,

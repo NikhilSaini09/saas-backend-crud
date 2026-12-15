@@ -2,7 +2,7 @@ import fp from 'fastify-plugin';
 import rateLimit from '@fastify/rate-limit';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { ErrorCodeEnum } from '../types/common.js';
-import { AppError } from '../utils/errorUtil.js';
+import { AppError } from '../utils/common.js';
 
 const rateLimiterPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
     await server.register(rateLimit, {

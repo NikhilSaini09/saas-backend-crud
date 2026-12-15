@@ -1,15 +1,21 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
-import { serviceCatalogService } from '../../../service/ServiceCatalogService.js';
-import { StatusEnum, TServiceIdParam } from '../../../types/common.js';
-import { handleRouteError } from '../../../utils/errorUtil.js';
+import { ErrorCodeEnum, StatusEnum, TServiceIdParam } from '../../../types/common.js';
+import { AppError, handleRouteError } from '../../../utils/common.js';
 import { serializeSchedule } from '../helpers/serviceSerializerHelper.js';
 import { TCurrentOnCallResponse } from '../service.types.js';
+import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 
 export const getCurrentOnCallHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
         const { serviceId } = request.params as TServiceIdParam;
-        const schedules = await serviceCatalogService.getCurrentOnCall(serviceId);
+
+        const authRepo = AuthRepoProvider.getAuthRepo();
+        const service = await authRepo.getServiceById(serviceId);
+        if(!service) {
+            throw new AppError('Service not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
+        }
+        const schedules = await authRepo.getActiveOnCallSchedules(serviceId, new Date());
 
         const response: TCurrentOnCallResponse = {
             status: StatusEnum.SUCCESS,
