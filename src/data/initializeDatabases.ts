@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import type { FastifyInstance } from 'fastify';
 import { NodeEnvEnum } from '../types/common.js';
 import { PrismaClient } from './models/prisma/generated/prisma-client-auth/index.js';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { redisConfig } from '../plugin/config.js';
 import { cacheService } from '../infra/cache/CacheService.js';
 
@@ -17,7 +18,12 @@ export async function initializeDatabases(server: FastifyInstance): Promise<void
             ? ['query', 'error', 'warn', 'info']
             : ['error', 'warn'];
     if(!authPostgresPrismaClient) {
+        const adapter = new PrismaPg({
+            connectionString: process.env.POSTGRES_DB_URL!,
+        });
+
         authPostgresPrismaClient = new PrismaClient({
+            adapter,
             log: prismaLogs,
         });
     }

@@ -633,15 +633,15 @@ Authorization: Bearer {{superAdminToken}}
 ### 8. Cleanup / Deletion & Logout
 ###
 
-### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200 on non-resolved incident)
-### (Change incidentId to any open TRIGGERED/ACKNOWLEDGED incident ID to test)
-# POST {{baseUrl}}/api/incidents/v1/2/force-close
-# Content-Type: application/json
-# Authorization: Bearer {{superAdminToken}}
-#
-# {
-#     "message": "Duplicate alert closed during chaos drill"
-# }
+### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200)
+### (any open TRIGGERED/ACKNOWLEDGED incident ID)
+POST {{baseUrl}}/api/incidents/v1/2/force-close
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "message": "Duplicate alert closed during chaos drill"
+}
 
 ### Alice Deletes Created Runbook, Schedule, Incident, Service (200)
 DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
