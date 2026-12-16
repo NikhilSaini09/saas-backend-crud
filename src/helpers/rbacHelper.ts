@@ -1,6 +1,6 @@
 import { FastifyRequest } from 'fastify';
 import { IAuthRepo } from '../data/repositories/interfaces/IAuthRepo.js';
-import { AccessLevelEnum, OrgRoleEnum, ResourceEnum, TUser } from '../types/common.js';
+import { AccessLevelEnum, OrgRoleEnum, ResourceEnum, SystemRoleEnum, TUser } from '../types/common.js';
 import { isValidObjectId } from '../utils/common.js';
 import { MongoDbRepoProvider } from '../data/factories/MongoDbRepoProvider.js';
 
@@ -66,6 +66,20 @@ export const isOrgRoleAllowed = (
 ): boolean => {
     const allowedActions = RBAC_PERMISSION_MATRIX[role]?.[resource];
     return Boolean(allowedActions && allowedActions.includes(requiredAccess));
+};
+
+export const isOrgCreateAction = (
+    resource: ResourceEnum,
+    requiredAccess: AccessLevelEnum
+): boolean => {
+    return resource === ResourceEnum.ORGANISATIONS && requiredAccess === AccessLevelEnum.CREATE;
+};
+
+export const isOwnerOrSuperAdminActor = (request: FastifyRequest): boolean => {
+    if(request.curUser?.systemRole === SystemRoleEnum.SUPER_ADMIN && request.orgRole === null) {
+        return true;
+    }
+    return request.orgRole === OrgRoleEnum.OWNER;
 };
 
 export const isAnyOrgRoleAllowed = (
@@ -152,12 +166,12 @@ export const evaluateOrgResourceAccess = async (
     orgId: number | null,
     authRepo: IAuthRepo
 ): Promise<TRbacAccessResult> => {
-    if(!isAnyOrgRoleAllowed(resource, requiredAccess)) {
-        return { isAllowed: false, orgRole: null };
+    if(isOrgCreateAction(resource, requiredAccess)) {
+        return { isAllowed: user.isActive, orgRole: null };
     }
 
-    if(resource === ResourceEnum.ORGANISATIONS && requiredAccess === AccessLevelEnum.CREATE) {
-        return { isAllowed: user.isActive, orgRole: null };
+    if(!isAnyOrgRoleAllowed(resource, requiredAccess)) {
+        return { isAllowed: false, orgRole: null };
     }
 
     if(typeof orgId !== 'number' || !Number.isInteger(orgId) || orgId <= 0) {

@@ -18,6 +18,10 @@ export class BufferedBatchQueue<T> extends BaseQueue {
         return `${this.config.bufferKey}:flush_scheduled`;
     }
 
+    private getImmediateFlagKey(): string {
+        return `${this.config.bufferKey}:immediate_flush_pending`;
+    }
+
     public async enqueue(item: T): Promise<void> {
         const pushed = await cacheService.pushToBuffer(this.config.bufferKey, item);
         if(!pushed) {
@@ -63,6 +67,14 @@ export class BufferedBatchQueue<T> extends BaseQueue {
 
     public async triggerImmediateFlush(): Promise<void> {
         try {
+            const acquired = await cacheService.acquireFlushScheduleFlag(
+                this.getImmediateFlagKey(),
+                15
+            );
+            if(!acquired) {
+                return;
+            }
+
             await this.addJobToQueue(
                 this.config.jobType,
                 { trigger: 'threshold' } satisfies JobTypes.TFlushBatchJobData,
@@ -77,7 +89,10 @@ export class BufferedBatchQueue<T> extends BaseQueue {
     }
 
     public async flushBatch(): Promise<number> {
-        await cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey());
+        await Promise.all([
+            cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey()),
+            cacheService.clearFlushScheduleFlag(this.getImmediateFlagKey())
+        ]);
 
         const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,
@@ -99,7 +114,10 @@ export class BufferedBatchQueue<T> extends BaseQueue {
     }
 
     public async flushRemainingOnShutdown(): Promise<number> {
-        await cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey());
+        await Promise.all([
+            cacheService.clearFlushScheduleFlag(this.getScheduleFlagKey()),
+            cacheService.clearFlushScheduleFlag(this.getImmediateFlagKey())
+        ]);
         
         const items = await cacheService.popBatchFromBuffer<T>(
             this.config.bufferKey,

@@ -1,20 +1,28 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
 import { TListUsersResponse } from '../admin.types.js';
-import { handleRouteError } from '../../../utils/common.js';
+import { buildPaginationMeta, handleRouteError, normalizePagination } from '../../../utils/common.js';
 import { AdminRepoProvider } from '../../../data/factories/AdminRepoProvider.js';
+import { StatusEnum, TPaginationQuery } from '../../../types/common.js';
+import { toSafeUser } from '../../auth/helpers/tokenHelper.js';
 
 export const listUsers = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
-        const adminRepo = AdminRepoProvider.getAdminRepo();
-        const allUsers = await adminRepo.listAllUsers();
-        const users: TListUsersResponse = allUsers.map((user) => ({
-            ...user,
-            createdAt: user.createdAt.toISOString(),
-            updatedAt: user.updatedAt.toISOString()
-        }));
+        const query = request.query as TPaginationQuery;
+        const { page, limit, skip } = normalizePagination(query.page, query.limit);
 
-        return reply.status(httpConstants.HTTP_STATUS_OK).send(users);
+        const adminRepo = AdminRepoProvider.getAdminRepo();
+        const { items, total } = await adminRepo.listAllUsers(skip, limit);
+
+        const response: TListUsersResponse = {
+            status: StatusEnum.SUCCESS,
+            result: {
+                items: items.map(toSafeUser),
+                meta: buildPaginationMeta(page, limit, total)
+            }
+        };
+
+        return reply.status(httpConstants.HTTP_STATUS_OK).send(response);
     } catch(error) {
         return handleRouteError(error, request, reply, 'listUsersHandler');
     }

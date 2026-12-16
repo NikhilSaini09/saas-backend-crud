@@ -11,8 +11,8 @@ export const adminListOrgsHandler = async (request: FastifyRequest, reply: Fasti
         const query = request.query as TPaginationQuery;
 
         const { page, limit, skip } = normalizePagination(query.page, query.limit);
-        const authRepo = AdminRepoProvider.getAdminRepo();
-        const { items, total } = await authRepo.listAllOrganisations(skip, limit);
+        const adminRepo = AdminRepoProvider.getAdminRepo();
+        const { items, total } = await adminRepo.listAllOrganisations(skip, limit);
 
         const response: TAdminListOrgsResponse = {
             status: StatusEnum.SUCCESS,

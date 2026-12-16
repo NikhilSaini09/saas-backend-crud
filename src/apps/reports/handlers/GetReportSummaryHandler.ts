@@ -46,11 +46,11 @@ export const getReportSummaryHandler = async (request: FastifyRequest, reply: Fa
         }
 
         const adminRepo = AdminRepoProvider.getAdminRepo();
-        const mondoRepo = MongoDbRepoProvider.getMongoDbRepo();
+        const mongoRepo = MongoDbRepoProvider.getMongoDbRepo();
         const [incidentSummary, totalAuditLogs, unreadSuperAdminAlerts] = await Promise.all([
             adminRepo.getIncidentSummaryReport(orgId),
-            mondoRepo.countAuditLogs(orgId),
-            mondoRepo.countUnreadSuperAdminAlerts(orgId)
+            mongoRepo.countAuditLogs(orgId),
+            mongoRepo.countUnreadSuperAdminAlerts(orgId)
         ]);
 
         const report: JobTypes.TReportJobResult = {

@@ -20,13 +20,13 @@ import { checkAccessMiddleware } from '../../middleware/checkAccessMiddleware.js
 import { listOrgMembersHandler } from './handlers/ListOrgMembersHandler.js';
 import { addOrgMemberHandler } from './handlers/AddOrgMemberHandler.js';
 import { AuditLogsQuerySchema, ListAuditLogsResponseSchema, OrgMemberParamSchema } from '../admin/admin.types.js';
-import { updateOrgMemberHandler } from './handlers/updateOrgMemberHandler.js';
+import { updateOrgMemberHandler } from './handlers/UpdateOrgMemberHandler.js';
 import { removeOrgMemberHandler } from './handlers/RemoveOrgMemberHandler.js';
 import { listOrgAuditLogsHandler } from './handlers/ListOrgAuditLogsHandler.js';
 import { createOrgHandler } from './handlers/CreateOrgHandler.js';
 import { listOrgsHandler } from './handlers/ListOrgsHandler.js';
 import { getOrgHandler } from './handlers/GetOrgHandler.js';
-import { updateOrgHandler } from './handlers/updateOrgHandler.js';
+import { updateOrgHandler } from './handlers/UpdateOrgHandler.js';
 import { deleteOrgHandler } from './handlers/DeleteOrgHandler.js';
 
 const routes: RouteOptions[] = [

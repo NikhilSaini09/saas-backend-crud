@@ -34,7 +34,7 @@ export const registerHandler = async (request: FastifyRequest, reply: FastifyRep
 
         const user = toSafeUser(createdUser);
         const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(request.server, user, sessionId);
-
+        request.curUser = user;
 
         const response: TAuthTokenResult = {
             status: StatusEnum.SUCCESS,

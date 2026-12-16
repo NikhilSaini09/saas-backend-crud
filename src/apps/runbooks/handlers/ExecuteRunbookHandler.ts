@@ -42,6 +42,13 @@ export const executeRunbookHandler = async (request: FastifyRequest, reply: Fast
         }
 
         if(runbook.orgId !== incident.orgId) {
+            if(request.orgId !== null && runbook.orgId !== request.orgId) {
+                throw new AppError(
+                    'Access denied for this resource',
+                    httpConstants.HTTP_STATUS_FORBIDDEN,
+                    ErrorCodeEnum.ACCESS_DENIED
+                );
+            }
             throw new AppError(
                 'Runbook and incident belong to different organisations',
                 httpConstants.HTTP_STATUS_BAD_REQUEST,
