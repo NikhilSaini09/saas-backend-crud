@@ -18,6 +18,12 @@ const authRoutes: RouteOptions[] = [
     {
         method: 'POST' as HTTPMethods,
         url: '/register',
+        config: {
+            rateLimit: {
+                max: 20,
+                timeWindow: '1 minute'
+            }
+        },
         schema: {
             body: RegisterBodySchema,
             response: {
@@ -30,6 +36,12 @@ const authRoutes: RouteOptions[] = [
     {
         method: 'POST' as HTTPMethods,
         url: '/login',
+        config: {
+            rateLimit: {
+                max: 20,
+                timeWindow: '1 minute'
+            }
+        },
         schema: {
             body: LoginBodySchema,
             response: {
@@ -42,6 +54,12 @@ const authRoutes: RouteOptions[] = [
     {
         method: 'POST' as HTTPMethods,
         url: '/refresh-token',
+        config: {
+            rateLimit: {
+                max: 20,
+                timeWindow: '1 minute'
+            }
+        },
         schema: {
             body: RefreshBodySchema,
             response: {

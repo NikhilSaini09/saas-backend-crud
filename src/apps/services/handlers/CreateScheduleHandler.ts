@@ -5,7 +5,7 @@ import { AppError, handleRouteError } from '../../../utils/common.js';
 import { serializeSchedule } from '../helpers/serviceSerializerHelper.js';
 import { TCreateScheduleBody, TScheduleResponse } from '../service.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import { parseDateRange } from '../helpers/dataRangeParser.js';
+import { parseDateRange } from '../helpers/dateRangeParser.js';
 
 export const createScheduleHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {

@@ -7,8 +7,7 @@ import { TIncidentResponse } from '../incident.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { IncidentStatus } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
 import { MongoDbRepoProvider } from '../../../data/factories/MongoDbRepoProvider.js';
-import { getReportSummaryCacheKey } from '../../../utils/cache.js';
-import { cacheService } from '../../../infra/cache/CacheService.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 
 export const acknowledgeIncidentHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -42,10 +41,7 @@ export const acknowledgeIncidentHandler = async (request: FastifyRequest, reply:
             metadata: null
         });
 
-        await Promise.all([
-            cacheService.delete(getReportSummaryCacheKey(existing.orgId)),
-            cacheService.delete(getReportSummaryCacheKey(null))
-        ]);
+        await invalidateReportSummaryCaches(existing.orgId);
 
         const response: TIncidentResponse = {
             status: StatusEnum.SUCCESS,

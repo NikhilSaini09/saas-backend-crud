@@ -4,8 +4,7 @@ import { ErrorCodeEnum, StatusEnum, TOrgIdParam } from '../../../types/common.js
 import { AppError, handleRouteError } from '../../../utils/common.js';
 import { TAdminOrgResponse, TUpdateOrgQuotaBody } from '../admin.types.js';
 import { serializeAdminOrg } from '../helpers/adminSerializerHelper.js';
-import { cacheService } from '../../../infra/cache/CacheService.js';
-import { getReportSummaryCacheKey } from '../../../utils/cache.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 import { AdminRepoProvider } from '../../../data/factories/AdminRepoProvider.js';
 
 export const updateOrgQuotaHandler = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -19,10 +18,7 @@ export const updateOrgQuotaHandler = async (request: FastifyRequest, reply: Fast
             throw new AppError('Organisation not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
         }
 
-        await Promise.all([
-            cacheService.delete(getReportSummaryCacheKey(orgId)),
-            cacheService.delete(getReportSummaryCacheKey(null))
-        ]);
+        await invalidateReportSummaryCaches(orgId);
         
         const response: TAdminOrgResponse = {
             status: StatusEnum.SUCCESS,

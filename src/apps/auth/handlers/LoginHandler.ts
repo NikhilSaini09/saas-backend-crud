@@ -33,6 +33,7 @@ export const loginHandler = async (request: FastifyRequest, reply: FastifyReply)
 
         const curUser = toSafeUser(user);
         const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(request.server, curUser, sessionId);
+        request.curUser = curUser;
 
         const response: TAuthTokenResult = {
             status: StatusEnum.SUCCESS,

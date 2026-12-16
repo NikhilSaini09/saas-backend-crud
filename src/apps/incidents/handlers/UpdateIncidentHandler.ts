@@ -6,9 +6,8 @@ import { serializeIncident } from '../helpers/incidentSerializerHelper.js';
 import { TIncidentResponse, TUpdateIncidentBody } from '../incident.types.js';
 import { IncidentStatus, Severity } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import { cacheService } from '../../../infra/cache/CacheService.js';
-import { getReportSummaryCacheKey } from '../../../utils/cache.js';
 import { MongoDbRepoProvider } from '../../../data/factories/MongoDbRepoProvider.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 
 export const updateIncidentHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -66,7 +65,10 @@ export const updateIncidentHandler = async (request: FastifyRequest, reply: Fast
             throw new AppError('Incident not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
         }
 
-        if(nextStatus && nextStatus !== existing.status) {
+        const statusChanged = Boolean(nextStatus && nextStatus !== existing.status);
+        const severityChanged = severity !== undefined && severity !== existing.severity;
+
+        if(statusChanged) {
             const mongoDb = MongoDbRepoProvider.getMongoDbRepo();
             await mongoDb.appendEntry(incidentId, existing.orgId, {
                 type: IncidentEventTypeEnum.STATUS_CHANGE,
@@ -74,13 +76,11 @@ export const updateIncidentHandler = async (request: FastifyRequest, reply: Fast
                 message: `Status changed from ${existing.status} to ${nextStatus} by ${request.curUser.email}.`,
                 metadata: { fromStatus: existing.status, toStatus: nextStatus }
             });
-
-            await Promise.all([
-                cacheService.delete(getReportSummaryCacheKey(existing.orgId)),
-                cacheService.delete(getReportSummaryCacheKey(null))
-            ]);
         }
-
+        
+        if(statusChanged || severityChanged) {
+            await invalidateReportSummaryCaches(existing.orgId);
+        }
 
         const response: TIncidentResponse = {
             status: StatusEnum.SUCCESS,

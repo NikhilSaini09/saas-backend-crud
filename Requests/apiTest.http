@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:4000
-@respoOrgId = 32
+@respoOrgId = 1
 @respoServiceId = 1
 @respoIncidentId = 1
 
@@ -81,6 +81,26 @@ Content-Type: application/json
     "password": "Password123!"
 }
 
+### Refresh Alice's Access Token (200)
+# @name refreshAlice
+POST {{baseUrl}}/api/auth/v1/refresh-token/
+Content-Type: application/json
+
+{
+    "email": "alice@respo.dev",
+    "refreshToken": "{{loginAlice.response.body.result.refreshToken}}"
+}
+
+###
+# @name loginAlice
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "alice@respo.dev",
+    "password": "Password123!"
+}
+
 ###
 @superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
 @aliceToken = {{loginAlice.response.body.result.accessToken}}
@@ -90,14 +110,9 @@ Content-Type: application/json
 @tempUserToken = {{registerUser.response.body.result.accessToken}}
 @tempUserId = {{registerUser.response.body.result.user.id}}
 
-### Refresh Alice's Access Token (200)
-POST {{baseUrl}}/api/auth/v1/refresh-token/
-Content-Type: application/json
-
-{
-    "email": "alice@respo.dev",
-    "refreshToken": "{{loginAlice.response.body.result.refreshToken}}"
-}
+### Verify Revoked Pre-Refresh Alice Token Fails /me (401)
+GET {{baseUrl}}/api/auth/v1/me
+Authorization: Bearer {{loginAlice.response.body.result.accessToken}}
 
 ### Get Current Profile (/me) as Charlie (200)
 GET {{baseUrl}}/api/auth/v1/me
@@ -129,7 +144,7 @@ Authorization: Bearer {{aliceToken}}
 
 
 ### SuperAdmin: List All Users (200)
-GET {{baseUrl}}/api/admin/v1/users
+GET {{baseUrl}}/api/admin/v1/users?page=1&limit=20
 Authorization: Bearer {{superAdminToken}}
 
 ### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users (403)
@@ -158,7 +173,16 @@ Authorization: Bearer {{bobToken}}
     "monthlyAlertQuota": 9999
 }
 
-### SuperAdmin: Suspend & Unsuspend Org (200)  -- NF
+### SuperAdmin: Suspend & Unsuspend Org (200)
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isSuspended": true
+}
+
+###
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
 Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
@@ -191,7 +215,7 @@ Authorization: Bearer {{superAdminToken}}
 ###
 
 
-### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)   -- 403
+### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)
 # @name createOrg
 POST {{baseUrl}}/api/orgs/v1
 Content-Type: application/json
@@ -213,7 +237,7 @@ Authorization: Bearer {{aliceToken}}
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{tempUserToken}}
 
-### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)    -- 403
+### Dana (VIEWER) Reads Respo Org 1 - Allowed (200)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{danaToken}}
 
@@ -226,7 +250,7 @@ Authorization: Bearer {{danaToken}}
     "name": "Hijacked Org Name"
 }
 
-### Bob (ADMIN) Updates Own Org Name (200)         -- 403
+### Bob (ADMIN) Updates Own Org Name (200)
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Content-Type: application/json
 Authorization: Bearer {{bobToken}}
@@ -239,11 +263,11 @@ Authorization: Bearer {{bobToken}}
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{bobToken}}
 
-### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)    -- 403
+### List Org 1 Members as Charlie (RESPONDER) - Allowed (200)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members?page=1&limit=20
 Authorization: Bearer {{charlieToken}}
 
-### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)   -- 403
+### Alice (OWNER) Adds Temp Tester to Respo Org as VIEWER (201)
 POST {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members
 Content-Type: application/json
 Authorization: Bearer {{aliceToken}}
@@ -253,7 +277,16 @@ Authorization: Bearer {{aliceToken}}
     "role": "VIEWER"
 }
 
-### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)   -- 403
+### RBAC Denial: Bob (ADMIN) Cannot Promote Member to OWNER (403)
+PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "role": "OWNER"
+}
+
+### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
 Content-Type: application/json
 Authorization: Bearer {{aliceToken}}
@@ -262,7 +295,7 @@ Authorization: Bearer {{aliceToken}}
     "role": "RESPONDER"
 }
 
-### SuperAdmin Overrides Member Role via Admin Alert Route (200)    - NF
+### SuperAdmin Overrides Member Role via Admin Alert Route (200)
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/members/{{tempUserId}}/role
 Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
@@ -271,7 +304,7 @@ Authorization: Bearer {{superAdminToken}}
     "role": "ADMIN"
 }
 
-### Alice (OWNER) Removes Temp Tester From Respo Org (200)     -- 403
+### Alice (OWNER) Removes Temp Tester From Respo Org (200)
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
 Authorization: Bearer {{aliceToken}}
 
@@ -440,7 +473,24 @@ Authorization: Bearer {{charlieToken}}
 }
 
 ###
-@commentEntryId = {{addComment.response.body.result.timeline.entries[2].id}}
+@commentEntryId = {{addComment.response.body.result.timeline.entries[3].id}}
+
+### Charlie (RESPONDER) Updates Timeline Comment Entry (200)
+PATCH {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "message": "Checked Redis connection pool; restarted worker pods and monitoring recovery."
+}
+
+### RBAC Denial: Bob (ADMIN) Deletes Timeline Entry (OWNER Only) (403)
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Authorization: Bearer {{bobToken}}
+
+### Alice (OWNER) Deletes Timeline Comment Entry (200)
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Authorization: Bearer {{aliceToken}}
 
 ### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) (403)
 POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/force-close
@@ -595,6 +645,10 @@ Authorization: Bearer {{superAdminToken}}
 
 ### Alice Deletes Created Runbook, Schedule, Incident, Service (200)
 DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
+Authorization: Bearer {{aliceToken}}
+
+###
+DELETE {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules/{{createSchedule.response.body.result.schedule.id}}
 Authorization: Bearer {{aliceToken}}
 
 ###

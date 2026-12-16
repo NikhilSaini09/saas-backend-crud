@@ -9,6 +9,7 @@ import {
 } from '../admin.types.js';
 import { serializeSuperAdminAlert } from '../helpers/adminSerializerHelper.js';
 import { MongoDbRepoProvider } from '../../../data/factories/MongoDbRepoProvider.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 
 export const markAlertReadHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -25,6 +26,8 @@ export const markAlertReadHandler = async (request: FastifyRequest, reply: Fasti
         if(!alert) {
             throw new AppError('Super admin alert not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
         }
+
+        await invalidateReportSummaryCaches(alert.orgId);
 
         const response: TAlertActionResponse = {
             status: StatusEnum.SUCCESS,

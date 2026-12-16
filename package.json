@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node -e \"const fs = require('fs'); fs.cpSync('src/data/models/prisma/generated', 'dist/data/models/prisma/generated', { recursive: true });\"",
     "start": "node dist/main.js",
     "start:build": "npm run build && node dist/main.js",
     "dev": "tsx watch src/main.ts",
@@ -11,7 +11,14 @@
     "db:fakeData": "tsx src/data/scripts/fake_data_insertion.ts",
     "prisma:generate": "prisma generate --schema=src/data/models/prisma/schema.prisma",
     "prisma:migrate": "prisma migrate dev --schema=src/data/models/prisma/schema.prisma",
-    "prisma:studio": "prisma studio --schema=src/data/models/prisma/schema.prisma"
+    "prisma:migrate:r": "prisma migrate reset --schema=src/data/models/prisma/schema.prisma",
+    "prisma:studio": "prisma studio --schema=src/data/models/prisma/schema.prisma",
+    "docker:up": "docker compose up --build",
+    "docker:up:d": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f api",
+    "docker:seed": "docker compose run --rm seed",
+    "docker:export": "docker build --target runner -t respo-api:latest . && docker save -o respo-api.tar respo-api:latest"
   },
   "keywords": [],
   "author": "Nikhil Saini",
@@ -21,7 +28,10 @@
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/jwt": "^10.2.9",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/sensible": "^6.0.8",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
     "@fastify/type-provider-typebox": "^6.3.0",
     "@prisma/client": "^6.12.0",
     "ajv": "^8.20.0",

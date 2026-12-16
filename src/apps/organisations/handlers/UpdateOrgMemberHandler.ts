@@ -9,6 +9,7 @@ import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { OrgRole } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
 import { AdminRepoProvider } from '../../../data/factories/AdminRepoProvider.js';
 import { invalidateOrgMemberCache } from '../../../utils/cache.js';
+import { isOwnerOrSuperAdminActor } from '../../../helpers/rbacHelper.js';
 
 export const updateOrgMemberHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -19,6 +20,14 @@ export const updateOrgMemberHandler = async (request: FastifyRequest, reply: Fas
         const existing = await authRepo.getOrgMember(orgId, userId);
         if(!existing) {
             throw new AppError('Organisation member not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
+        }
+
+        if((existing.role === OrgRole.OWNER || role === OrgRoleEnum.OWNER) && !isOwnerOrSuperAdminActor(request)) {
+            throw new AppError(
+                'Only an organisation OWNER or SUPER_ADMIN can assign or modify OWNER memberships',
+                httpConstants.HTTP_STATUS_FORBIDDEN,
+                ErrorCodeEnum.ACCESS_DENIED
+            );
         }
 
         if(existing.role === OrgRole.OWNER && role !== OrgRoleEnum.OWNER) {

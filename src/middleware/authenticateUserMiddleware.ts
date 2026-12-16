@@ -7,6 +7,7 @@ import { TJwtPayload } from '../plugin/index.js';
 import { cacheService } from '../infra/cache/CacheService.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../types/constants.js';
 import { toSafeUser } from '../apps/auth/helpers/tokenHelper.js';
+import { getAuthUserCacheKey, getRevokedSessionCacheKey } from '../utils/cache.js';
 
 export async function authenticateUserMiddleware(request: FastifyRequest, reply: FastifyReply) {
     try {
@@ -28,12 +29,12 @@ export async function authenticateUserMiddleware(request: FastifyRequest, reply:
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }
 
-        const isRevokedSession = await cacheService.get<boolean>(`auth:revoked_sid:${decoded.sid}`);
+        const isRevokedSession = await cacheService.get<boolean>(getRevokedSessionCacheKey(decoded.sid));
         if(isRevokedSession) {
             return reply.status(httpConstants.HTTP_STATUS_UNAUTHORIZED).send(unauthorizedErrorResponse);
         }
 
-        const userCacheKey = `auth:user:${decoded.sub}`;
+        const userCacheKey = getAuthUserCacheKey(decoded.sub);
         let authUser = await cacheService.get<TUser>(userCacheKey);
 
         if(authUser) {

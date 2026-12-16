@@ -1,7 +1,7 @@
-import Fastify, { FastifyInstance, LogController } from 'fastify';
+import Fastify, { FastifyBaseLogger, FastifyInstance, LogController } from 'fastify';
 import registerPlugins from './plugin/index.js';
 import { NodeEnvEnum } from './types/common.js';
-import { loggerConfig } from './logger.js';
+import { appLogger } from './logger.js';
 
 let serverInstance: FastifyInstance | null = null;
 const nodeEnv = process.env.NODE_ENV || NodeEnvEnum.DEVELOPMENT;
@@ -12,7 +12,7 @@ export const buildServer = async (): Promise<FastifyInstance> => {
     }
 
     const server = Fastify({
-        logger: loggerConfig,
+        loggerInstance: appLogger as FastifyBaseLogger,
         routerOptions: {
             ignoreTrailingSlash: true
         },

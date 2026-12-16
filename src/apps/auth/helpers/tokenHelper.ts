@@ -5,6 +5,7 @@ import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from '../../../ty
 import { FastifyInstance } from 'fastify';
 import { TJwtPayload } from '../../../plugin/index.js';
 import { cacheService } from '../../../infra/cache/CacheService.js';
+import { getAuthUserCacheKey } from '../../../utils/cache.js';
 
 export const toSafeUser = (user: TPrismaUser): TUser => ({
     id: user.id!,
@@ -43,7 +44,7 @@ export const issueEncryptedAccessToken = async (
     const accessToken = server.encryptSessionId(signedJwt);
     const accessTokenExpiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000).toISOString();
 
-    await cacheService.set(`auth:user:${user.id}`, user, ACCESS_TOKEN_TTL_SECONDS);
+    await cacheService.set(getAuthUserCacheKey(user.id), user, ACCESS_TOKEN_TTL_SECONDS);
 
     return { accessToken, accessTokenExpiresAt };
 };

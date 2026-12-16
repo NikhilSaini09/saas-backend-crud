@@ -5,6 +5,7 @@ import { AdminRepoProvider } from '../../data/factories/AdminRepoProvider.js';
 import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
 import { cacheService } from '../cache/CacheService.js';
 import { REPORT_CACHE_TTL_SECONDS } from '../../types/constants.js';
+import { getReportSummaryCacheKey } from '../../utils/cache.js';
 
 export class ReportWorker extends BaseWorker<
     JobTypes.TGenerateReportJobData,
@@ -38,8 +39,7 @@ export class ReportWorker extends BaseWorker<
                     unreadSuperAdminAlerts
                 };
 
-                const cacheKey = `reports:summary:${typeof orgId === 'number' ? orgId : 'all'}`;
-                await cacheService.set(cacheKey, report, REPORT_CACHE_TTL_SECONDS);
+                await cacheService.set(getReportSummaryCacheKey(orgId), report, REPORT_CACHE_TTL_SECONDS);
 
                 return report;
             },

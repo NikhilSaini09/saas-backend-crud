@@ -7,6 +7,7 @@ import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { OrgRole } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
 import { AdminRepoProvider } from '../../../data/factories/AdminRepoProvider.js';
 import { invalidateOrgMemberCache } from '../../../utils/cache.js';
+import { isOwnerOrSuperAdminActor } from '../../../helpers/rbacHelper.js';
 
 export const removeOrgMemberHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -19,6 +20,13 @@ export const removeOrgMemberHandler = async (request: FastifyRequest, reply: Fas
         }
 
         if(existing.role === OrgRole.OWNER) {
+            if(!isOwnerOrSuperAdminActor(request)) {
+                throw new AppError(
+                    'Only an organisation OWNER or SUPER_ADMIN can remove an OWNER member',
+                    httpConstants.HTTP_STATUS_FORBIDDEN,
+                    ErrorCodeEnum.ACCESS_DENIED
+                );
+            }
             const adminRepo = AdminRepoProvider.getAdminRepo();
             const ownerCount = await adminRepo.countOrgOwners(orgId);
             if(ownerCount <= 1) {

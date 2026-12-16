@@ -1,17 +1,26 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
-import { ErrorCodeEnum, StatusEnum, TOrgIdParam } from '../../../types/common.js';
+import { ErrorCodeEnum, OrgRoleEnum, StatusEnum, TOrgIdParam } from '../../../types/common.js';
 import { AppError, handleRouteError } from '../../../utils/common.js';
 import { serializeOrgMember } from '../helpers/orgSerializerHelper.js';
 import { TAddOrgMemberBody, TOrgMemberResponse } from '../org.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 import { OrgRole } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
 import { invalidateOrgMemberCache } from '../../../utils/cache.js';
+import { isOwnerOrSuperAdminActor } from '../../../helpers/rbacHelper.js';
 
 export const addOrgMemberHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
         const { orgId } = request.params as TOrgIdParam;
         const { userId, email, role } = request.body as TAddOrgMemberBody;
+
+        if(role === OrgRoleEnum.OWNER && !isOwnerOrSuperAdminActor(request)) {
+            throw new AppError(
+                'Only an organisation OWNER or SUPER_ADMIN can assign OWNER memberships',
+                httpConstants.HTTP_STATUS_FORBIDDEN,
+                ErrorCodeEnum.ACCESS_DENIED
+            );
+        }
 
         if(!userId && !email) {
             throw new AppError(

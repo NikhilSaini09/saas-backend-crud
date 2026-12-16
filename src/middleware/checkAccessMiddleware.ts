@@ -3,13 +3,22 @@ import { AccessLevelEnum, ErrorCodeEnum, ResourceEnum, SystemRoleEnum, TErrorRes
 import { constants as httpConstants } from 'http2';
 import { createErrorResponse, unexpectedInternalServerErrorResponse, userMissingErrorResponse } from './commonResponses.js';
 import { AuthRepoProvider } from '../data/factories/AuthRepoProvider.js';
-import { evaluateOrgResourceAccess, extractResourceFromPath, isAnyOrgRoleAllowed, resolveOrgIdFromRequest, VALID_RESOURCES } from '../helpers/rbacHelper.js';
+import {
+    evaluateOrgResourceAccess,
+    extractResourceFromPath,
+    isAnyOrgRoleAllowed,
+    isOrgCreateAction,
+    resolveOrgIdFromRequest,
+    VALID_RESOURCES
+} from '../helpers/rbacHelper.js';
+import { appLogger } from '../logger.js';
 
 export const checkAccessMiddleware = (requiredAccess: AccessLevelEnum, resource?: ResourceEnum) => {
     return async (request: FastifyRequest, reply: FastifyReply) => {
         try {
             const user: TUser = request.curUser as TUser;
             if(!user) {
+                appLogger.debug('User not authenticated - thus failed checkAccessMiddleware');
                 return reply.status(httpConstants.HTTP_STATUS_FORBIDDEN).send(userMissingErrorResponse);
             }
 
@@ -29,6 +38,14 @@ export const checkAccessMiddleware = (requiredAccess: AccessLevelEnum, resource?
             if(!requiredResource || !VALID_RESOURCES.has(requiredResource)) {
                 const errorResponse: TErrorResult = createErrorResponse('Resource undefined', ErrorCodeEnum.ACCESS_DENIED);
                 return reply.status(httpConstants.HTTP_STATUS_FORBIDDEN).send(errorResponse);
+            }
+
+            if(isOrgCreateAction(requiredResource, requiredAccess)) {
+                if(!user.isActive) {
+                    const errorResponse: TErrorResult = createErrorResponse('Access denied for this resource', ErrorCodeEnum.ACCESS_DENIED);
+                    return reply.status(httpConstants.HTTP_STATUS_FORBIDDEN).send(errorResponse);
+                }
+                return;
             }
 
             if(!isAnyOrgRoleAllowed(requiredResource, requiredAccess)) {
