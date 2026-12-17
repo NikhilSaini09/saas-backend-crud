@@ -2,13 +2,14 @@ import fp from 'fastify-plugin';
 import rateLimit from '@fastify/rate-limit';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { ErrorCodeEnum } from '../types/common.js';
+import { GLOBAL_RATE_LIMIT_MAX, GLOBAL_RATE_LIMIT_WINDOW } from '../types/constants.js';
 import { AppError } from '../utils/common.js';
 
 const rateLimiterPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
     await server.register(rateLimit, {
         global: true,
-        max: 100,
-        timeWindow: '1 minute',
+        max: GLOBAL_RATE_LIMIT_MAX,
+        timeWindow: GLOBAL_RATE_LIMIT_WINDOW,
         skipOnError: true,
         redis: server.redis ?? undefined,
         nameSpace: 'ratelimit:',

@@ -8,4 +8,5 @@ logs
 Requests
 output
 src/data/models/prisma/generated
+storage
 *.tar

@@ -92,7 +92,7 @@ Content-Type: application/json
 }
 
 ###
-# @name loginAlice
+# @name reLoginAlice
 POST {{baseUrl}}/api/auth/v1/login
 Content-Type: application/json
 
@@ -103,7 +103,7 @@ Content-Type: application/json
 
 ###
 @superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
-@aliceToken = {{loginAlice.response.body.result.accessToken}}
+@aliceToken = {{reLoginAlice.response.body.result.accessToken}}
 @bobToken = {{loginBob.response.body.result.accessToken}}
 @charlieToken = {{loginCharlie.response.body.result.accessToken}}
 @danaToken = {{loginDana.response.body.result.accessToken}}
@@ -716,6 +716,77 @@ Authorization: Bearer {{superAdminToken}}
 }
 
 ### search for active user (not super admin) whose name starts with pranav
-GET {{baseUrl}}/api/admin/v1/users?search=pran&page=4&limit=10&status=active&role=user
+GET {{baseUrl}}/api/admin/v1/users?search=pran&page=1&limit=10&status=active&role=user
 Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+
+###
+### 10. LARGE CSV STREAMING DOWNLOAD & BATCH-SAMPLED IMPORT (BullMQ + Redis)
+###
+
+### RBAC Denial: Alice (non-SUPER_ADMIN) Cannot Queue Large CSV Download (403)
+POST {{baseUrl}}/api/csv/v1/download
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "url": "https://data.cityofnewyork.us/resource/k397-673e.csv?$limit=1000000",
+    "fileName": "nyc-payroll-large.csv"
+}
+
+### SuperAdmin: Download Huge Online CSV (~190MB, 1M rows) via BullMQ Without Connection Timeout (202)
+### Free public NYC Citywide Payroll API (supports up to 7.3M+ rows; adjust $limit=2000000 for ~380MB)
+# @name downloadLargeCsv
+POST {{baseUrl}}/api/csv/v1/download
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "url": "https://data.cityofnewyork.us/resource/k397-673e.csv?$limit=1000000",
+    "fileName": "nyc-payroll-large.csv"
+}
+
+### RBAC Denial: Alice (non-SUPER_ADMIN) Rejected Immediately Before Upload Body Streams (403)
+POST {{baseUrl}}/api/csv/v1/upload?fileName=denied-upload.csv
+Content-Type: text/csv
+Authorization: Bearer {{aliceToken}}
+
+name,email,status
+Blocked User,blocked@csv-import.respo.dev,active
+
+### SuperAdmin: Wait for downloadLargeCsv to finish in Bull Board, then Import Same Large CSV File (1 row per 1000-row batch inserted into users) (202)
+# @name importDownloadedLargeCsv
+POST {{baseUrl}}/api/csv/v1/upload
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "fileName": "nyc-payroll-large.csv"
+}
+
+### SuperAdmin: Inline Streaming Upload Test (text/csv) (202)
+# @name uploadInlineCsv
+POST {{baseUrl}}/api/csv/v1/upload?fileName=sample-inline-upload.csv
+Content-Type: text/csv
+Authorization: Bearer {{superAdminToken}}
+
+first_name,last_name,email,status
+Stream Sample,One,stream.sample.1@csv-import.respo.dev,active
+Ignored Row,Two,ignored.sample.2@csv-import.respo.dev,active
+
+### Streaming Upload of Huge File from Disk via curl (recommended for 100-500MB+ so VS Code stays responsive):
+### Raw binary stream:
+###   curl -X POST "{{baseUrl}}/api/csv/v1/upload?fileName=nyc-payroll-uploaded.csv" \
+###     -H "Authorization: Bearer <SUPER_ADMIN_ACCESS_TOKEN>" \
+###     -H "Content-Type: text/csv" \
+###     --data-binary "@storage/csv/nyc-payroll-large.csv"
+###
+### Multipart form-data stream:
+###   curl -X POST "{{baseUrl}}/api/csv/v1/upload" \
+###     -H "Authorization: Bearer <SUPER_ADMIN_ACCESS_TOKEN>" \
+###     -F "file=@storage/csv/nyc-payroll-large.csv"
+###
+### Verify Sampled Users Inserted Into PostgreSQL Users Table (200)
+GET {{baseUrl}}/api/admin/v1/users?page=1&limit=20&role=user
 Authorization: Bearer {{superAdminToken}}

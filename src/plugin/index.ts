@@ -11,11 +11,7 @@ import dbConnector from './dbConnector.js';
 import rateLimiterPlugin from './rateLimiter.js';
 import swaggerPlugin from './swagger.js';
 import { closeDatabases } from '../data/initializeDatabases.js';
-
-const corsWhiteList = [
-    'http://localhost:3000',
-    'https://localhost:3000'
-];
+import { CORS_WHITELIST } from '../types/constants.js';
 
 const registerPlugins = async (server: FastifyInstance) => {
     server.log.debug('Starting plugin registration');
@@ -35,7 +31,7 @@ const registerPlugins = async (server: FastifyInstance) => {
         server.log.debug('Registered queue worker plugin.');
 
         await server.register(cors, {
-            origin: corsWhiteList,
+            origin: CORS_WHITELIST,
             credentials: true
         });
 

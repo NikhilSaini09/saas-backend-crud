@@ -38,6 +38,7 @@ export type TCreateUserInput = {
     email: string;
     passwordHash: string;
     systemRole?: SystemRole;
+    isActive?: boolean;
 };
 
 export type TCreateRefreshTokenInput = {

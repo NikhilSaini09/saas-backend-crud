@@ -15,15 +15,8 @@ export class CsvProcessor {
         switch (job.name) {
 
             case JobTypes.JobTypeEnum.DOWNLOAD_CSV: {
-
                 const { url, fileName } = job.data as JobTypes.TDownloadCsvJob;
-
-                const filePath = await CsvDownloadService.download(
-                    url,
-                    fileName
-                );
-
-                return { filePath };
+                return CsvDownloadService.download(url, fileName, job);
             }
 
             case JobTypes.JobTypeEnum.IMPORT_CSV: {

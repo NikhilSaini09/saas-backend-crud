@@ -30,7 +30,6 @@ export const registerSuperAdminHandler = async (request: FastifyRequest, reply: 
 
         const user = toSafeUser(createdUser);
         const { accessToken, accessTokenExpiresAt } = await issueEncryptedAccessToken(request.server, user, sessionId);
-        request.curUser = user;
 
         const response: TAuthTokenResult = {
             status: StatusEnum.SUCCESS,
@@ -45,6 +44,6 @@ export const registerSuperAdminHandler = async (request: FastifyRequest, reply: 
 
         return reply.status(httpConstants.HTTP_STATUS_CREATED).send(response);
     } catch(error) {
-        return handleRouteError(error, request, reply, 'registerHandler');
+        return handleRouteError(error, request, reply, 'registerSuperAdminHandler');
     }
 };

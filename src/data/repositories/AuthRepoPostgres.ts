@@ -93,7 +93,8 @@ export class AuthRepoPostgres implements IAuthRepo {
                 name: data.name.trim(),
                 email: data.email.trim().toLowerCase(),
                 passwordHash: data.passwordHash,
-                ...(data.systemRole ? { systemRole: data.systemRole } : {})
+                ...(data.systemRole ? { systemRole: data.systemRole } : {}),
+                ...(typeof data.isActive === 'boolean' ? { isActive: data.isActive } : {})
             },
             select: {
                 id: true,
@@ -105,6 +106,25 @@ export class AuthRepoPostgres implements IAuthRepo {
                 updatedAt: true
             }
         });
+    }
+
+    async createUsersBatch(users: TCreateUserInput[]): Promise<number> {
+        if(users.length === 0) {
+            return 0;
+        }
+
+        const result = await this.prismaClient.user.createMany({
+            data: users.map((user) => ({
+                name: user.name.trim(),
+                email: user.email.trim().toLowerCase(),
+                passwordHash: user.passwordHash,
+                ...(user.systemRole ? { systemRole: user.systemRole } : {}),
+                ...(typeof user.isActive === 'boolean' ? { isActive: user.isActive } : {})
+            })),
+            skipDuplicates: true
+        });
+
+        return result.count;
     }
 
     async getUserById(userId: string): Promise<TPrismaUser | null> {

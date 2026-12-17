@@ -3,19 +3,7 @@ import { appLogger } from '../logger.js';
 import { SystemRoleEnum, TAny, TUser } from '../types/common.js';
 import { TAuditLogEntry } from '../apps/admin/admin.types.js';
 import { RequestHeadersEnum } from '../data/data.types.js';
-
-const SENSITIVE_KEYS = new Set([
-    'password',
-    'newpassword',
-    'currentpassword',
-    'passwordhash',
-    'hashpassword',
-    'token',
-    'refreshtoken',
-    'accesstoken',
-    'secret',
-    'authorization'
-]);
+import { SENSITIVE_AUDIT_KEYS } from '../types/constants.js';
 
 const sanitizeValue = (value: unknown): unknown => {
     if(Array.isArray(value)) {
@@ -25,7 +13,7 @@ const sanitizeValue = (value: unknown): unknown => {
     if(value && typeof value === 'object') {
         const sanitized: Record<string, unknown> = {};
         for(const [key, entryValue] of Object.entries(value as Record<string, unknown>)) {
-            sanitized[key] = SENSITIVE_KEYS.has(key.toLowerCase())
+            sanitized[key] = SENSITIVE_AUDIT_KEYS.has(key.toLowerCase())
                 ? '**********'
                 : sanitizeValue(entryValue);
         }
