@@ -7,7 +7,6 @@ export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export const SUPER_ADMIN_ID_CACHE_KEY = 'auth:super_admin_id';
-export const USERS_LIST_CACHE_KEY = 'routes:auth:users_list';
 export const AUTH_USER_CACHE_PREFIX = 'auth:user:';
 export const AUTH_SUPER_ADMIN_CACHE_PREFIX = 'auth:is_super_admin:';
 export const AUTH_REVOKED_SID_PREFIX = 'auth:revoked_sid:';
@@ -19,7 +18,6 @@ export const RBAC_RUNBOOK_ORG_PREFIX = 'rbac:runbook_org:';
 export const REPORTS_SUMMARY_CACHE_PREFIX = 'reports:summary:';
 
 export const ROLE_CACHE_TTL_SECONDS = 300;
-export const USERS_LIST_CACHE_TTL_SECONDS = 60;
 export const DEFAULT_PAGE_LIMIT = 20;
 export const MAX_PAGE_LIMIT = 100;
 

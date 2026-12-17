@@ -1,3 +1,4 @@
+import { SystemRoleEnum } from '../../../types/common.js';
 import {
     TIncidentReportSummary,
     TOrgWithMemberRole,
@@ -8,7 +9,7 @@ import {
 } from '../../data.types.js';
 
 export interface IAdminRepo {
-    listAllUsers(skip: number, limit: number): Promise<TPaginatedResult<TPrismaUser>>;
+    listAllUsers(skip: number, limit: number, search?: string, role?: SystemRoleEnum, status?: string): Promise<TPaginatedResult<TPrismaUser>>;
     listAllOrganisations(skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>>;
     countOrgOwners(orgId: number): Promise<number>;
     updateOrganisation(orgId: number, data: TUpdateOrganisationInput): Promise<TPrismaOrganisation | null>;

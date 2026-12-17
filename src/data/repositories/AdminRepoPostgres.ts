@@ -1,8 +1,6 @@
-import { cacheService } from '../../infra/cache/CacheService.js';
-import { TCachedPrismaUser } from '../../infra/cache/types/common.js';
-import { USERS_LIST_CACHE_KEY, USERS_LIST_CACHE_TTL_SECONDS } from '../../types/constants.js';
+import { SystemRoleEnum } from '../../types/common.js';
 import { TIncidentReportSummary, TOrgWithMemberRole, TPaginatedResult, TPrismaOrganisation, TPrismaUser, TUpdateOrganisationInput } from '../data.types.js';
-import { OrgRole, PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
+import { OrgRole, Prisma, PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAdminRepo } from './interfaces/IAdminRepo.js';
 
 export class AdminRepoPostgres implements IAdminRepo {
@@ -12,21 +10,26 @@ export class AdminRepoPostgres implements IAdminRepo {
         this.prismaClient = prismaClient;
     }
 
-    async listAllUsers(skip: number, limit: number): Promise<TPaginatedResult<TPrismaUser>> {
-        const cachedUsers = await cacheService.get<TCachedPrismaUser[]>(USERS_LIST_CACHE_KEY);
-        let allUsers: TPrismaUser[];
+    async listAllUsers(skip: number, limit: number, search?: string, role?: SystemRoleEnum, status?: string): Promise<TPaginatedResult<TPrismaUser>> {
+        const where: Prisma.UserWhereInput = {
+            ...(search?.trim() && {
+                name: {
+                    startsWith: search.trim(),
+                    mode: 'insensitive'
+                }
+            }),
+            ...(role && { systemRole: role as SystemRoleEnum }),
+            ...(status && { isActive: status.trim().toLowerCase() === 'active' })
+        };
 
-        if(cachedUsers) {
-            allUsers = cachedUsers.map((user) => ({
-                ...user,
-                createdAt: new Date(user.createdAt),
-                updatedAt: new Date(user.updatedAt)
-            }));
-        } else {
-            allUsers = await this.prismaClient.user.findMany({
+        const [items, total] = await Promise.all([
+            this.prismaClient.user.findMany({
+                where,
                 orderBy: {
                     createdAt: 'desc'
                 },
+                skip,
+                take: limit,
                 select: {
                     id: true,
                     name: true,
@@ -36,15 +39,11 @@ export class AdminRepoPostgres implements IAdminRepo {
                     createdAt: true,
                     updatedAt: true
                 }
-            });
+            }),
+            this.prismaClient.user.count({ where })
+        ]);
 
-            await cacheService.set(USERS_LIST_CACHE_KEY, allUsers, USERS_LIST_CACHE_TTL_SECONDS);
-        }
-
-        return {
-            items: allUsers.slice(skip, skip + limit),
-            total: allUsers.length
-        };
+        return { items, total };
     }
 
     async listAllOrganisations(skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>> {

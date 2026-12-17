@@ -4,8 +4,6 @@ import { ErrorCodeEnum, StatusEnum } from '../../../types/common.js';
 import { AppError, handleRouteError } from '../../../utils/common.js';
 import { TAuthTokenResult, TRegisterBody } from '../auth.types.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import { USERS_LIST_CACHE_KEY } from '../../../types/constants.js';
-import { cacheService } from '../../../infra/cache/CacheService.js';
 import { generateRefreshToken, issueEncryptedAccessToken, toSafeUser } from '../helpers/tokenHelper.js';
 
 export const registerHandler = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -21,8 +19,6 @@ export const registerHandler = async (request: FastifyRequest, reply: FastifyRep
 
         const passwordHash = await request.server.hashPassword(password);
         const createdUser = await authRepo.createUser({ name, email, passwordHash });
-
-        await cacheService.delete(USERS_LIST_CACHE_KEY);
 
         const { rawRefreshToken, refreshTokenExpiresAt } = generateRefreshToken();
         const tokenHash = request.server.hashToken(rawRefreshToken);
