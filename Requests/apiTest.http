@@ -92,8 +92,18 @@ Content-Type: application/json
 }
 
 ###
+# @name loginAlice
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "alice@respo.dev",
+    "password": "Password123!"
+}
+
+###
 @superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
-@aliceToken = {{refreshAlice.response.body.result.accessToken}}
+@aliceToken = {{loginAlice.response.body.result.accessToken}}
 @bobToken = {{loginBob.response.body.result.accessToken}}
 @charlieToken = {{loginCharlie.response.body.result.accessToken}}
 @danaToken = {{loginDana.response.body.result.accessToken}}
@@ -623,15 +633,15 @@ Authorization: Bearer {{superAdminToken}}
 ### 8. Cleanup / Deletion & Logout
 ###
 
-### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200 on non-resolved incident)
-### (Change incidentId to any open TRIGGERED/ACKNOWLEDGED incident ID to test)
-# POST {{baseUrl}}/api/incidents/v1/2/force-close
-# Content-Type: application/json
-# Authorization: Bearer {{superAdminToken}}
-#
-# {
-#     "message": "Duplicate alert closed during chaos drill"
-# }
+### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200)
+### (any open TRIGGERED/ACKNOWLEDGED incident ID)
+POST {{baseUrl}}/api/incidents/v1/2/force-close
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "message": "Duplicate alert closed during chaos drill"
+}
 
 ### Alice Deletes Created Runbook, Schedule, Incident, Service (200)
 DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
@@ -669,3 +679,43 @@ Authorization: Bearer {{aliceToken}}
 ### Verify Revoked Token Fails /me (401)
 GET {{baseUrl}}/api/auth/v1/me
 Authorization: Bearer {{aliceToken}}
+
+###
+### 9. Additional routes testing
+###
+
+### Add 30 pranavs to rest pagination & query & filter - 2 inactive, 3 super-admin
+# @name pranav
+POST {{baseUrl}}/api/auth/v1/register
+Content-Type: application/json
+
+{
+    "name": "Pranav30",
+    "email": "pranav30@respo.dev",
+    "password": "Password143!"
+}
+
+### inactive random 2 pranav
+PATCH {{baseUrl}}/api/admin/v1/users/{{pranav.response.body.result.user.id}}/deactivate
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isActive": false
+}
+
+### create 3 super admin pranav
+POST {{baseUrl}}/api/admin/v1/users/create-super-admin
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "name": "Pranav24",
+    "email": "pranav24@respo.dev",
+    "password": "Password14317!"
+}
+
+### search for active user (not super admin) whose name starts with pranav
+GET {{baseUrl}}/api/admin/v1/users?search=pran&page=4&limit=10&status=active&role=user
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}

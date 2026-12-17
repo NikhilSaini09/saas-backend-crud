@@ -4,7 +4,7 @@ import { FastifyAdapter } from '@bull-board/fastify';
 import { createBullBoard } from '@bull-board/api';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 
-// Bull Board: http://localhost:20070/admin/queues/queue/REPORT
+// Bull Board: http://localhost:4000/admin/queues/queue/REPORT
 export const bullBoardPlugin = async (server: FastifyInstance) => {
     const serverAdapter = new FastifyAdapter();
     const reportQueue = server.reportJobQueue.getQueue();

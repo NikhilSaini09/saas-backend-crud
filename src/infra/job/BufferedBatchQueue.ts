@@ -78,7 +78,7 @@ export class BufferedBatchQueue<T> extends BaseQueue {
             await this.addJobToQueue(
                 this.config.jobType,
                 { trigger: 'threshold' } satisfies JobTypes.TFlushBatchJobData,
-                { removeOnComplete: false }
+                { jobId: `${this.config.jobType}:immediate`, removeOnComplete: false }
             );
         } catch(error) {
             appLogger.warn(

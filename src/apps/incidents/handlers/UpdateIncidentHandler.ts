@@ -6,8 +6,8 @@ import { serializeIncident } from '../helpers/incidentSerializerHelper.js';
 import { TIncidentResponse, TUpdateIncidentBody } from '../incident.types.js';
 import { IncidentStatus, Severity } from '../../../data/models/prisma/generated/prisma-client-auth/index.js';
 import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
-import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 import { MongoDbRepoProvider } from '../../../data/factories/MongoDbRepoProvider.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
 
 export const updateIncidentHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -77,11 +77,10 @@ export const updateIncidentHandler = async (request: FastifyRequest, reply: Fast
                 metadata: { fromStatus: existing.status, toStatus: nextStatus }
             });
         }
-
+        
         if(statusChanged || severityChanged) {
             await invalidateReportSummaryCaches(existing.orgId);
         }
-
 
         const response: TIncidentResponse = {
             status: StatusEnum.SUCCESS,

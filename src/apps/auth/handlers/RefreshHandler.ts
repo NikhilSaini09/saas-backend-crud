@@ -10,7 +10,6 @@ import { StatusEnum } from '../../../types/common.js';
 import { handleRouteError } from '../../../utils/common.js';
 import { getRevokedSessionCacheKey } from '../../../utils/cache.js';
 
-
 export const refreshHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
         const { email, refreshToken } = request.body as TRefreshBody;

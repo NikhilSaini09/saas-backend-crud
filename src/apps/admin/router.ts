@@ -31,6 +31,8 @@ import {
     UserIdParamSchema
 } from './admin.types.js';
 import { OrgIdParamSchema, PaginationQuerySchema } from '../../types/common.js';
+import { AuthTokenResultSchema, RegisterBodySchema } from '../auth/auth.types.js';
+import { registerSuperAdminHandler } from './handlers/RegisterSuperAdminHandler.js';
 
 const adminRoutes: RouteOptions[] = [
     {
@@ -145,6 +147,18 @@ const adminRoutes: RouteOptions[] = [
         },
         preHandler: [authenticateUserMiddleware, checkSuperAdminMiddleware],
         handler: markAlertReadHandler
+    },
+    {
+        method: 'POST' as HTTPMethods,
+        url: '/users/create-super-admin',
+        schema: {
+            body: RegisterBodySchema,
+            response: {
+                201: AuthTokenResultSchema
+            }
+        },
+        preHandler: [authenticateUserMiddleware, checkSuperAdminMiddleware],
+        handler: registerSuperAdminHandler
     }
 ];
 

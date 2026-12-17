@@ -16,6 +16,7 @@ import {
     SuperAdminAlertTypeEnum,
     SystemRoleEnum
 } from '../../types/common.js';
+import { TOrgMember } from '../data.types.js';
 
 import {
     PrismaClient,
@@ -25,9 +26,13 @@ import {
     Severity,
     IncidentStatus
 } from '../models/prisma/generated/prisma-client-auth/index.js';
-import { TOrgMember } from '../data.types.js';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const prismaClient = new PrismaClient();
+const adapter = new PrismaPg({
+    connectionString: process.env.POSTGRES_DB_URL!,
+});
+
+const prismaClient = new PrismaClient({ adapter });
 
 const CONFIG = {
     EXTRA_USERS: 14,

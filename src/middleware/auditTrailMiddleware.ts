@@ -1,6 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { appLogger } from '../logger.js';
-import { TAny, TUser } from '../types/common.js';
+import { SystemRoleEnum, TAny, TUser } from '../types/common.js';
 import { TAuditLogEntry } from '../apps/admin/admin.types.js';
 import { RequestHeadersEnum } from '../data/data.types.js';
 
@@ -54,7 +54,7 @@ export const auditTrailMiddleware = async (
             rawBody && typeof rawBody === 'object' && typeof (rawBody as Record<string, unknown>).email === 'string'
                 ? String((rawBody as Record<string, unknown>).email).trim().toLowerCase()
                 : '';
-
+        
         const params = (request.params || {}) as Record<string, unknown>;
         const parsedParamOrgId = params.orgId ? Number(params.orgId) : NaN;
         const resolvedOrgId =
@@ -64,7 +64,7 @@ export const auditTrailMiddleware = async (
             ipAddress: request.ip,
             userAgent: request.headers[RequestHeadersEnum.USER_AGENT],
             host: request.headers[RequestHeadersEnum.HOST],
-            userId: user?.id ?? 'anonymous',
+            userId: user?.id ?? '-1',
             method: request.method,
             path: request.routeOptions?.url || cleanUrl,
             url: request.url,
@@ -75,8 +75,8 @@ export const auditTrailMiddleware = async (
             requestTimeStamp: new Date(),
             responseTimeMS: reply.elapsedTime ? Math.round(reply.elapsedTime) : 0,
             userName: user?.name ?? 'Anonymous',
-            userEmail: user?.email ?? (attemptedEmail || 'anonymous'),
-            userSystemRole: user?.systemRole ?? 'ANONYMOUS'
+            userEmail: user?.email ?? (attemptedEmail || 'anonymous@fake.com'),
+            userSystemRole: user?.systemRole ?? SystemRoleEnum.USER
         };
 
         await request.server.auditLogQueue.enqueue(auditLog);

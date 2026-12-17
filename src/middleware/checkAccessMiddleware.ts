@@ -11,12 +11,14 @@ import {
     resolveOrgIdFromRequest,
     VALID_RESOURCES
 } from '../helpers/rbacHelper.js';
+import { appLogger } from '../logger.js';
 
 export const checkAccessMiddleware = (requiredAccess: AccessLevelEnum, resource?: ResourceEnum) => {
     return async (request: FastifyRequest, reply: FastifyReply) => {
         try {
             const user: TUser = request.curUser as TUser;
             if(!user) {
+                appLogger.debug('User not authenticated - thus failed checkAccessMiddleware');
                 return reply.status(httpConstants.HTTP_STATUS_FORBIDDEN).send(userMissingErrorResponse);
             }
 

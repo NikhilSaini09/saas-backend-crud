@@ -1,12 +1,12 @@
 import { TSuperAdminAlert } from '../../apps/admin/admin.types.js';
 import { MongoDbRepoProvider } from '../../data/factories/MongoDbRepoProvider.js';
-import { cacheService } from '../cache/CacheService.js';
 import {
     REPORTS_SUMMARY_CACHE_PREFIX,
     SUPER_ADMIN_ALERT_BATCH_SIZE,
     SUPER_ADMIN_ALERT_BUFFER_KEY,
     SUPER_ADMIN_ALERT_FLUSH_INTERVAL_MS
 } from '../../types/constants.js';
+import { cacheService } from '../cache/CacheService.js';
 import { BufferedBatchQueue } from './BufferedBatchQueue.js';
 import { JobTypes } from './job.types.js';
 

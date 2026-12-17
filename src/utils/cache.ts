@@ -8,8 +8,7 @@ import {
     RBAC_RUNBOOK_ORG_PREFIX,
     RBAC_SCHEDULE_ORG_PREFIX,
     RBAC_SERVICE_ORG_PREFIX,
-    REPORTS_SUMMARY_CACHE_PREFIX,
-    USERS_LIST_CACHE_KEY
+    REPORTS_SUMMARY_CACHE_PREFIX
 } from '../types/constants.js';
 
 export const getAuthUserCacheKey = (userId: string): string => `${AUTH_USER_CACHE_PREFIX}${userId}`;
@@ -44,8 +43,7 @@ export const invalidateReportSummaryCaches = async (orgId?: number | null): Prom
 export const invalidateUserCaches = async (userId: string): Promise<void> => {
     await Promise.all([
         cacheService.delete(getAuthUserCacheKey(userId)),
-        cacheService.delete(getSuperAdminCacheKey(userId)),
-        cacheService.delete(USERS_LIST_CACHE_KEY)
+        cacheService.delete(getSuperAdminCacheKey(userId))
     ]);
 };
 

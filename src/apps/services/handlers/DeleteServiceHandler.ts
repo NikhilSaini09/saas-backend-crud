@@ -14,7 +14,6 @@ export const deleteServiceHandler = async (request: FastifyRequest, reply: Fasti
         if(!existing) {
             throw new AppError('Service not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
         }
-
         const deleted = await authRepo.deleteService(serviceId);
         if(!deleted) {
             throw new AppError('Service not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);

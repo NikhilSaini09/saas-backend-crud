@@ -193,6 +193,7 @@ export class RedisCacheRepository implements ICacheRepository {
 
     async delete(key: string): Promise<void> {
         if(!this.isReady() || !this.redis) return;
+
         try {
             await this.redis.del(this.formatCacheKey(key));
         } catch(error) {

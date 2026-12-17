@@ -12,4 +12,4 @@ export function parseDateRange(startStr: string, endStr: string): { shiftStart: 
         throw new AppError('shiftEnd must be later than shiftStart', httpConstants.HTTP_STATUS_BAD_REQUEST, ErrorCodeEnum.INPUT_VALIDATION_FAILED);
     }
     return { shiftStart, shiftEnd };
-}
+};
