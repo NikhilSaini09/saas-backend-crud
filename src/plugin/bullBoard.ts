@@ -10,12 +10,14 @@ export const bullBoardPlugin = async (server: FastifyInstance) => {
     const reportQueue = server.reportJobQueue.getQueue();
     const auditLogQueue = server.auditLogQueue.getQueue();
     const superAdminAlertQueue = server.superAdminAlertQueue.getQueue();
+    const csvQueue = server.csvQueue.getQueue();
 
     createBullBoard({
         queues: [
             new BullMQAdapter(reportQueue),
             new BullMQAdapter(auditLogQueue),
-            new BullMQAdapter(superAdminAlertQueue)
+            new BullMQAdapter(superAdminAlertQueue),
+            new BullMQAdapter(csvQueue)
         ],
         serverAdapter
     });

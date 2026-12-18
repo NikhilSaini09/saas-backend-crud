@@ -11,6 +11,9 @@ export class AdminRepoPostgres implements IAdminRepo {
     }
 
     async listAllUsers(skip: number, limit: number, search?: string, role?: SystemRoleEnum, status?: string): Promise<TPaginatedResult<TPrismaUser>> {
+        const normalizedStatus = status?.trim().toLowerCase();
+        const isActiveFilter = normalizedStatus === 'active' || normalizedStatus === 'true'
+            ? true : normalizedStatus === 'inactive' || normalizedStatus === 'false' ? false : undefined;
         const where: Prisma.UserWhereInput = {
             ...(search?.trim() && {
                 name: {
@@ -19,7 +22,7 @@ export class AdminRepoPostgres implements IAdminRepo {
                 }
             }),
             ...(role && { systemRole: role as SystemRoleEnum }),
-            ...(status && { isActive: status.trim().toLowerCase() === 'active' })
+            ...(isActiveFilter !== undefined && { isActive: isActiveFilter })
         };
 
         const [items, total] = await Promise.all([

@@ -1,12 +1,13 @@
 import { BaseQueue } from '../BaseQueue.js';
 import { JobTypes } from '../job.types.js';
+import { CSV_JOB_FAIL_RETENTION_SECONDS } from '../../../types/constants.js';
 
 export class CsvQueue extends BaseQueue {
     constructor() {
         super(JobTypes.QueueNameEnum.CSV, {
             removeOnComplete: false,
             removeOnFail: {
-                age: 86400
+                age: CSV_JOB_FAIL_RETENTION_SECONDS
             }
         });
     }

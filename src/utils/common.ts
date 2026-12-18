@@ -1,5 +1,5 @@
 import { TPaginationMeta, ErrorCodeEnum, TErrorResult } from '../types/common.js';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '../types/constants.js';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, OBJECT_ID_REGEX } from '../types/constants.js';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
 import { appLogger } from '../logger.js';
@@ -78,8 +78,6 @@ export const handleRouteError = (
     return reply.status(httpConstants.HTTP_STATUS_INTERNAL_SERVER_ERROR).send(unexpectedInternalServerErrorResponse);
 };
 
-
-const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 
 export const slugify = (input: string): string => {
     return input

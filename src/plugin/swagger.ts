@@ -2,14 +2,7 @@ import fp from 'fastify-plugin';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { FastifyInstance, FastifyPluginAsync, FastifySchema } from 'fastify';
-
-const PUBLIC_PATHS = new Set([
-    '/health',
-    '/api/auth/v1/register',
-    '/api/auth/v1/login',
-    '/api/auth/v1/refresh-token/',
-    '/api/auth/v1/refresh-token'
-]);
+import { SWAGGER_PUBLIC_PATHS } from '../types/constants.js';
 
 const inferTagFromUrl = (url: string): string => {
     if(url.startsWith('/api/auth/')) return 'Auth';
@@ -19,6 +12,7 @@ const inferTagFromUrl = (url: string): string => {
     if(url.startsWith('/api/incidents/')) return 'Incidents & Timelines';
     if(url.startsWith('/api/runbooks/')) return 'Runbooks';
     if(url.startsWith('/api/reports/')) return 'Reports';
+    if(url.startsWith('/api/csv/')) return 'CSV';
     return 'Health';
 };
 
@@ -40,7 +34,8 @@ const swaggerPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
                 { name: 'Services & Schedules', description: 'Service catalog and on-call responder rotation schedules' },
                 { name: 'Incidents & Timelines', description: 'Incident alerting, deduplication, lifecycle transitions, and Mongo timelines' },
                 { name: 'Runbooks', description: 'Operational runbooks and incident timeline execution tracking' },
-                { name: 'Reports', description: 'BullMQ async summary report jobs and Redis cached aggregations' }
+                { name: 'Reports', description: 'BullMQ async summary report jobs and Redis cached aggregations' },
+                { name: 'CSV', description: 'Async huge CSV streaming downloads and batch user imports via BullMQ' }
             ],
             components: {
                 securitySchemes: {
@@ -66,7 +61,7 @@ const swaggerPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
             }
 
             if(transformedSchema.security === undefined) {
-                transformedSchema.security = PUBLIC_PATHS.has(url) ? [] : [{ bearerAuth: [] }];
+                transformedSchema.security = SWAGGER_PUBLIC_PATHS.has(url) ? [] : [{ bearerAuth: [] }];
             }
 
             return { schema: transformedSchema, url };

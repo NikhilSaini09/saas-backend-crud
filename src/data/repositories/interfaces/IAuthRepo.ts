@@ -27,6 +27,7 @@ export interface IAuthRepo {
     getSuperAdminClientRoleId(): Promise<string | null>;
     isUserSuperAdmin(userId: string): Promise<boolean>;
     createUser(data: TCreateUserInput): Promise<TPrismaUser>;
+    createUsersBatch(users: TCreateUserInput[]): Promise<number>;
     getUserById(userId: string): Promise<TPrismaUser | null>;
     getUserByEmail(email: string): Promise<TPrismaUser | null>;
     updateUserActiveStatus(userId: string, isActive: boolean): Promise<TPrismaUser | null>;

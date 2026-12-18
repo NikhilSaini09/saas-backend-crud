@@ -12,7 +12,7 @@ A TypeScript + Fastify backend service for **Incident Management**, **On-Call Sc
 - **Databases:**
   - **PostgreSQL + Prisma:** `Organisation`, `User`, `RefreshToken`, `OrgMember`, `Service`, `OnCallSchedule`, `Incident`
   - **MongoDB + Mongoose:** `IncidentTimelines`, `Runbooks`, `AuditLogs` (30-day TTL), `SuperAdminAlerts` (31-day TTL)
-- **Caching & Background Jobs:** Redis (`ioredis`) + BullMQ workers (`ReportWorker`, buffered batch `AuditLogWorker`, buffered batch `SuperAdminAlertWorker`) + Bull Board (`/admin/queues`)
+- **Caching & Background Jobs:** Redis (`ioredis`) + BullMQ workers (`ReportWorker`, buffered batch `AuditLogWorker`, buffered batch `SuperAdminAlertWorker`, upload/download `CsvWorker`) + Bull Board (`/admin/queues`)
 - **Logging:** Pino multistream (`stdout` in all modes + `./logs/app.log` in non-production) with secret redaction
 
 ---
@@ -24,6 +24,7 @@ src/
 ├── apps/                  # Modular HTTP domains (types, helpers, handlers, router)
 │   ├── admin/             # Super-admin platform & observability endpoints (/api/admin/v1)
 │   ├── auth/              # Register, login, refresh rotation, logout, /me (/api/auth/v1)
+│   ├── csv/               # Streaming huge CSV downloads & batch-sampled user imports (/api/csv/v1)
 │   ├── organisations/     # Organisations, memberships, org audit logs (/api/orgs/v1)
 │   ├── services/          # Services & on-call schedules (/api/services/v1)
 │   ├── incidents/         # Incident lifecycle & Mongo timelines (/api/incidents/v1)
@@ -34,13 +35,14 @@ src/
 │   ├── models/            # Prisma schema + migrations and Mongoose models
 │   ├── repositories/      # Consolidated Postgres & MongoDB (+ read cache-aside)
 │   └── scripts/           # Realistic database seed script (fake_data_insertion.ts)
-├── helpers/               # Shared RBAC evaluation and org-resolution helpers
+├── helpers/               # Shared RBAC evaluation and CSV path/URL sanitization helpers
 ├── infra/
 │   ├── cache/             # Redis client wrapper + Lua atomic list batching
-│   └── job/               # BullMQ base queues/workers & buffered batch workers
+│   └── job/               # BullMQ queues/workers (Report, AuditLog, Alert, & csv/ worker)
 ├── middleware/            # Auth, SuperAdmin, RBAC access check, audit trail & alert hooks
 ├── plugin/                # Env config, DB connector, crypto, workers, Swagger, rate limit
-├── types/                 # Shared enums, constants, common TypeBox schemas/types
+├── services/              # Streaming domain services
+├── types/                 # Shared enums, centralized constants.ts, common TypeBox schemas/types
 └── utils/                 # Shared utilities (errors, pagination, slugs, Redis key helpers)
 ```
 
@@ -409,9 +411,20 @@ A multi-stage `Dockerfile` and `docker-compose.yml` are included to run PostgreS
 ## Documentation, Queues & Testing
 
 - **Interactive API Docs (Swagger UI):** `http://localhost:4000/docs` (OpenAPI JSON: `/docs/json`)
-- **BullMQ Dashboard (non-production):** `http://localhost:4000/admin/queues`
+- **BullMQ Dashboard (non-production):** `http://localhost:4000/admin/queues` (`REPORT`, `AUDIT_LOG`, `SUPER_ADMIN_ALERT`, `CSV`)
 - **Health Check:** `GET http://localhost:4000/health`
 - **Multi-role `.http` Test Suite:** Open [Requests/apiTest.http](Requests/apiTest.http) with VS Code REST Client after running `npm run db:fakeData`.
+
+---
+
+## Large CSV Streaming & Batch Import (`/api/csv/v1`)
+
+Both CSV endpoints are restricted to `SUPER_ADMIN`, backed by the shared `CSV` BullMQ queue/worker, and store working files under `./storage/csv/`.
+
+- **`POST /api/csv/v1/download`:** Accepts `{ "url": "...", "fileName?": "..." }`, validates URLs and safe filenames, queues a `DOWNLOAD_CSV` job, and returns `202 Accepted` immediately so large downloads (100–500MB+) never time out the HTTP request. `CsvDownloadService` streams the remote body to a `.part` file, reports progress every 2 MB, and atomically renames on completion.
+- **`POST /api/csv/v1/upload`:** Enforces auth and `SUPER_ADMIN` checks in `onRequest` before reading payload bytes (`1 GiB` route `bodyLimit`), supports raw binary streams (`text/csv`, `application/csv`, `application/octet-stream`, `text/plain`), streaming `multipart/form-data`, or `application/json` `{ "fileName": "..." }` for files already downloaded into `./storage/csv/`, and returns `202 Accepted` immediately.
+
+---
 
 ### Default Seeded Accounts (`npm run db:fakeData`)
 
@@ -428,7 +441,7 @@ A multi-stage `Dockerfile` and `docker-compose.yml` are included to run PostgreS
 
 ## RBAC Permission Summary
 
-- **`SUPER_ADMIN`:** Bypasses org permission matrix (`checkSuperAdminMiddleware` guards `/api/admin/v1/*`; `checkAccessMiddleware` fast-paths verified super admins).
+- **`SUPER_ADMIN`:** Bypasses org permission matrix (`checkSuperAdminMiddleware` guards `/api/admin/v1/*` and `/api/csv/v1/*`; `checkAccessMiddleware` fast-paths verified super admins).
 - **Org Creation (`POST /api/orgs/v1`):** Any active authenticated user can create a new organisation and automatically become its `OWNER`.
 - **`OWNER`:** Full org CRUD (including org delete and managing `OWNER` memberships), members, services, schedules, incidents, timelines, runbooks, org audit logs (`READ`), reports (`CREATE`, `READ`).
 - **`ADMIN`:** Same as `OWNER` except cannot delete the organisation, delete timeline entries, or assign/modify `OWNER` memberships.

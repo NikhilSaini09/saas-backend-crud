@@ -72,7 +72,11 @@ export namespace JobTypes {
 
     export type TCsvJobResult = {
         filePath?: string;
+        bytesDownloaded?: number;
         processedRecords?: number;
+        sampledRecords?: number;
+        insertedRecords?: number;
+        skippedRecords?: number;
         failedRecords?: number;
     };
 }

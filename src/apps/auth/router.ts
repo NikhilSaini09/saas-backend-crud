@@ -13,6 +13,7 @@ import { SuccessMessageResultSchema } from '../../types/common.js';
 import { authenticateUserMiddleware } from '../../middleware/authenticateUserMiddleware.js';
 import { logoutHandler } from './handlers/LogoutHandler.js';
 import { myProfileHandler } from './handlers/MyProfileHandler.js';
+import { AUTH_RATE_LIMIT_MAX, AUTH_RATE_LIMIT_WINDOW } from '../../types/constants.js';
 
 const authRoutes: RouteOptions[] = [
     {
@@ -20,8 +21,8 @@ const authRoutes: RouteOptions[] = [
         url: '/register',
         config: {
             rateLimit: {
-                max: 20,
-                timeWindow: '1 minute'
+                max: AUTH_RATE_LIMIT_MAX,
+                timeWindow: AUTH_RATE_LIMIT_WINDOW
             }
         },
         schema: {
@@ -38,8 +39,8 @@ const authRoutes: RouteOptions[] = [
         url: '/login',
         config: {
             rateLimit: {
-                max: 20,
-                timeWindow: '1 minute'
+                max: AUTH_RATE_LIMIT_MAX,
+                timeWindow: AUTH_RATE_LIMIT_WINDOW
             }
         },
         schema: {
@@ -56,8 +57,8 @@ const authRoutes: RouteOptions[] = [
         url: '/refresh-token',
         config: {
             rateLimit: {
-                max: 20,
-                timeWindow: '1 minute'
+                max: AUTH_RATE_LIMIT_MAX,
+                timeWindow: AUTH_RATE_LIMIT_WINDOW
             }
         },
         schema: {

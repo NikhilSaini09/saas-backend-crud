@@ -6,19 +6,24 @@ import { SuperAdminAlertQueue } from '../infra/job/SuperAdminAlertQueue.js';
 import { ReportWorker } from '../infra/job/ReportWorker.js';
 import { AuditLogWorker } from '../infra/job/AuditLogWorker.js';
 import { SuperAdminAlertWorker } from '../infra/job/SuperAdminAlertWorker.js';
+import { CsvQueue } from '../infra/job/csv/CsvQueue.js';
+import { CsvWorker } from '../infra/job/csv/CsvWorker.js';
 
 const reportWorkerPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
     const reportJobQueue = new ReportJobQueue();
     const auditLogQueue = new AuditLogQueue();
     const superAdminAlertQueue = new SuperAdminAlertQueue();
+    const csvQueue = new CsvQueue();
 
     const reportWorker = new ReportWorker();
     const auditLogWorker = new AuditLogWorker(auditLogQueue);
     const superAdminAlertWorker = new SuperAdminAlertWorker(superAdminAlertQueue);
+    const csvWorker = new CsvWorker();
 
     server.decorate('reportJobQueue', reportJobQueue);
     server.decorate('auditLogQueue', auditLogQueue);
     server.decorate('superAdminAlertQueue', superAdminAlertQueue);
+    server.decorate('csvQueue', csvQueue);
     server.log.info('BullMQ queues and workers started.');
 
     server.addHook('onClose', async (server: FastifyInstance) => {
@@ -32,13 +37,15 @@ const reportWorkerPlugin: FastifyPluginAsync = async (server: FastifyInstance) =
         await Promise.allSettled([
             reportWorker.close(),
             auditLogWorker.close(),
-            superAdminAlertWorker.close()
+            superAdminAlertWorker.close(),
+            csvWorker.close()
         ]);
 
         await Promise.allSettled([
             server.reportJobQueue.close(),
             server.auditLogQueue.close(),
-            server.superAdminAlertQueue.close()
+            server.superAdminAlertQueue.close(),
+            server.csvQueue.close()
         ]);
     });
 };
@@ -48,6 +55,7 @@ declare module 'fastify' {
         reportJobQueue: ReportJobQueue;
         auditLogQueue: AuditLogQueue;
         superAdminAlertQueue: SuperAdminAlertQueue;
+        csvQueue: CsvQueue;
     }
 }
 

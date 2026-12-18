@@ -11,6 +11,7 @@ import { serviceRouter } from './apps/services/router.js';
 import { incidentRouter } from './apps/incidents/router.js';
 import { runbookRouter } from './apps/runbooks/router.js';
 import { reportRouter } from './apps/reports/router.js';
+import { csvRouter } from './apps/csv/router.js';
 
 const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.addHook('onResponse', async (request, reply) => {
@@ -30,6 +31,7 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.register(incidentRouter, { prefix: '/api/incidents/v1/' });
     server.register(runbookRouter, { prefix: '/api/runbooks/v1/' });
     server.register(reportRouter, { prefix: '/api/reports/v1/' });
+    server.register(csvRouter, { prefix: '/api/csv/v1/' });
 
     server.setErrorHandler((error: FastifyError, request, reply) => {
         const inputValidationError = error.code === 'FST_ERR_VALIDATION';
