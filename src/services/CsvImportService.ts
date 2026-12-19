@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import crypto from 'crypto';
+import { createReadStream } from 'fs';
 import { parse } from 'csv-parse';
 import type { Job } from 'bullmq';
 import type { TCreateUserInput } from '../data/data.types.js';
@@ -65,11 +65,7 @@ const mapCsvRowToUserInput = (
     const lastName = pickFirstValue(normalized, ['last_name', 'lastname', 'surname', 'family_name']);
     const agencyOrTitle = pickFirstValue(normalized, ['title_description', 'agency_name', 'job_title']);
 
-    const resolvedName = fullName
-        || [firstName, midInit, lastName].filter(Boolean).join(' ')
-        || agencyOrTitle
-        || `CSV Batch User ${rowNumber}`;
-
+    const resolvedName = fullName || [firstName, midInit, lastName].filter(Boolean).join(' ') || agencyOrTitle || `CSV Batch User ${rowNumber}`;
     if(!resolvedName.trim()) {
         return null;
     }
@@ -80,11 +76,7 @@ const mapCsvRowToUserInput = (
     if(EMAIL_REGEX.test(explicitEmail)) {
         email = explicitEmail;
     } else {
-        const fingerprint = crypto
-            .createHash('sha1')
-            .update(JSON.stringify(normalized))
-            .digest('hex')
-            .slice(0, 10);
+        const fingerprint = crypto.createHash('sha1').update(JSON.stringify(normalized)).digest('hex').slice(0, 10);
         const nameSlug = slugify(resolvedName).slice(0, 32) || 'csv-user';
         email = `${nameSlug}.${rowNumber}.${fingerprint}@csv-import.respo.dev`;
     }
@@ -145,7 +137,6 @@ export class CsvImportService {
             processedRecords += 1;
             batchRowCount += 1;
 
-            // Sample exactly 1 representative row per 1,000-row batch and discard the rest to keep RAM constant.
             if(!hasSampleForCurrentBatch) {
                 const candidate = mapCsvRowToUserInput(row, processedRecords, defaultPasswordHash);
                 if(candidate) {
@@ -179,7 +170,6 @@ export class CsvImportService {
             }
         }
 
-        // Count a partial final batch that did not yield any valid sample row.
         if(batchRowCount > 0 && !hasSampleForCurrentBatch) {
             failedRecords += 1;
         }

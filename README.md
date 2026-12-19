@@ -12,7 +12,7 @@ A TypeScript + Fastify backend service for **Incident Management**, **On-Call Sc
 - **Databases:**
   - **PostgreSQL + Prisma:** `Organisation`, `User`, `RefreshToken`, `OrgMember`, `Service`, `OnCallSchedule`, `Incident`
   - **MongoDB + Mongoose:** `IncidentTimelines`, `Runbooks`, `AuditLogs` (30-day TTL), `SuperAdminAlerts` (31-day TTL)
-- **Caching & Background Jobs:** Redis (`ioredis`) + BullMQ workers (`ReportWorker`, buffered batch `AuditLogWorker`, buffered batch `SuperAdminAlertWorker`, streaming `CsvWorker`) + Bull Board (`/admin/queues`)
+- **Caching & Background Jobs:** Redis (`ioredis`) + BullMQ workers (`ReportWorker`, buffered batch `AuditLogWorker`, buffered batch `SuperAdminAlertWorker`, upload/download `CsvWorker`) + Bull Board (`/admin/queues`)
 - **Logging:** Pino multistream (`stdout` in all modes + `./logs/app.log` in non-production) with secret redaction
 
 ---
@@ -41,7 +41,7 @@ src/
 │   └── job/               # BullMQ queues/workers (Report, AuditLog, Alert, & csv/ worker)
 ├── middleware/            # Auth, SuperAdmin, RBAC access check, audit trail & alert hooks
 ├── plugin/                # Env config, DB connector, crypto, workers, Swagger, rate limit
-├── services/              # Streaming domain services (CsvDownloadService, CsvImportService)
+├── services/              # Streaming domain services
 ├── types/                 # Shared enums, centralized constants.ts, common TypeBox schemas/types
 └── utils/                 # Shared utilities (errors, pagination, slugs, Redis key helpers)
 ```
@@ -413,17 +413,16 @@ A multi-stage `Dockerfile` and `docker-compose.yml` are included to run PostgreS
 - **Interactive API Docs (Swagger UI):** `http://localhost:4000/docs` (OpenAPI JSON: `/docs/json`)
 - **BullMQ Dashboard (non-production):** `http://localhost:4000/admin/queues` (`REPORT`, `AUDIT_LOG`, `SUPER_ADMIN_ALERT`, `CSV`)
 - **Health Check:** `GET http://localhost:4000/health`
-- **Multi-role `.http` Test Suite:** Open [Requests/apiTest.http](Requests/apiTest.http) with VS Code REST Client after running `npm run db:fakeData` (Section 10 covers large CSV download/upload tests and `curl` streaming commands).
+- **Multi-role `.http` Test Suite:** Open [Requests/apiTest.http](Requests/apiTest.http) with VS Code REST Client after running `npm run db:fakeData`.
 
 ---
 
 ## Large CSV Streaming & Batch Import (`/api/csv/v1`)
 
-Both CSV endpoints are restricted to `SUPER_ADMIN`, backed by the shared `CSV` BullMQ queue/worker (`CsvQueue`, `CsvWorker`, `CsvProcessor`), and store working files under gitignored `./storage/csv/`.
+Both CSV endpoints are restricted to `SUPER_ADMIN`, backed by the shared `CSV` BullMQ queue/worker, and store working files under `./storage/csv/`.
 
-- **`POST /api/csv/v1/download`:** Accepts `{ "url": "...", "fileName?": "..." }`, validates `http`/`https` URLs and safe filenames, queues a `DOWNLOAD_CSV` job, and returns `202 Accepted` immediately so large downloads (100–500MB+) never time out the HTTP request. `CsvDownloadService` streams the remote body to a `.part` file, reports progress every 2 MB, and atomically renames on completion.
+- **`POST /api/csv/v1/download`:** Accepts `{ "url": "...", "fileName?": "..." }`, validates URLs and safe filenames, queues a `DOWNLOAD_CSV` job, and returns `202 Accepted` immediately so large downloads (100–500MB+) never time out the HTTP request. `CsvDownloadService` streams the remote body to a `.part` file, reports progress every 2 MB, and atomically renames on completion.
 - **`POST /api/csv/v1/upload`:** Enforces auth and `SUPER_ADMIN` checks in `onRequest` before reading payload bytes (`1 GiB` route `bodyLimit`), supports raw binary streams (`text/csv`, `application/csv`, `application/octet-stream`, `text/plain`), streaming `multipart/form-data`, or `application/json` `{ "fileName": "..." }` for files already downloaded into `./storage/csv/`, and returns `202 Accepted` immediately.
-- **1-per-Batch Sampling (`CsvImportService`):** Streams CSV rows with `csv-parse`, keeps **1 representative user per 1,000-row batch** (discarding the remaining 999 rows in constant memory), and bulk-inserts sampled users into PostgreSQL `users` via `createMany` (`skipDuplicates: true`).
 
 ---
 

@@ -35,7 +35,7 @@ const swaggerPlugin: FastifyPluginAsync = async (server: FastifyInstance) => {
                 { name: 'Incidents & Timelines', description: 'Incident alerting, deduplication, lifecycle transitions, and Mongo timelines' },
                 { name: 'Runbooks', description: 'Operational runbooks and incident timeline execution tracking' },
                 { name: 'Reports', description: 'BullMQ async summary report jobs and Redis cached aggregations' },
-                { name: 'CSV', description: 'Async huge CSV streaming downloads and batch-sampled user imports via BullMQ' }
+                { name: 'CSV', description: 'Async huge CSV streaming downloads and batch user imports via BullMQ' }
             ],
             components: {
                 securitySchemes: {

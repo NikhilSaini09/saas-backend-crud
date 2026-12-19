@@ -13,12 +13,8 @@ export const listUsers = async (request: FastifyRequest, reply: FastifyReply) =>
 
         const adminRepo = AdminRepoProvider.getAdminRepo();
         const normalizedRoleStr = query.role?.trim().toLowerCase().replace('-', '_');
-        const roleFilter: SystemRoleEnum | undefined =
-            normalizedRoleStr === 'super_admin'
-                ? SystemRoleEnum.SUPER_ADMIN
-                : normalizedRoleStr === 'user'
-                    ? SystemRoleEnum.USER
-                    : undefined;
+        const roleFilter: SystemRoleEnum | undefined = normalizedRoleStr === 'super_admin'
+                ? SystemRoleEnum.SUPER_ADMIN : normalizedRoleStr === 'user' ? SystemRoleEnum.USER : undefined;
         const { items, total } = await adminRepo.listAllUsers(skip, limit, query.search, roleFilter, query.status);
 
         const response: TListUsersResponse = {

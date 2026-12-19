@@ -7,7 +7,6 @@ export class CsvWorker extends BaseWorker<
     JobTypes.TCsvJobData,
     JobTypes.TCsvJobResult
 > {
-
     constructor() {
         super(
             JobTypes.QueueNameEnum.CSV,

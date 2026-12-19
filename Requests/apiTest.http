@@ -743,7 +743,7 @@ Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
 
 {
-    "url": "https://data.cityofnewyork.us/resource/k397-673e.csv?$limit=1000000",
+    "url": "https://data.cityofnewyork.us/resource/k397-673e.csv?$limit=3000000",
     "fileName": "nyc-payroll-large.csv"
 }
 

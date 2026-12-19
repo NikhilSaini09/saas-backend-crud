@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
-import { stat } from 'node:fs/promises';
+import crypto from 'crypto';
+import { stat } from 'fs/promises';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
 import { resolveSafeCsvPath, sanitizeCsvFileName } from '../../../helpers/csvHelper.js';
