@@ -6,11 +6,12 @@ import { auditTrailMiddleware } from './middleware/auditTrailMiddleware.js';
 import { adminActivityAlertMiddleware } from './middleware/adminActivityAlertMiddleware.js';
 import { authRouter } from './apps/auth/router.js';
 import { adminRouter } from './apps/admin/router.js';
-import { orgRouter } from './apps/orgs/router.js';
+import { orgRouter } from './apps/organisations/router.js';
 import { serviceRouter } from './apps/services/router.js';
 import { incidentRouter } from './apps/incidents/router.js';
 import { runbookRouter } from './apps/runbooks/router.js';
 import { reportRouter } from './apps/reports/router.js';
+import { csvRouter } from './apps/csv/router.js';
 
 const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.addHook('onResponse', async (request, reply) => {
@@ -30,6 +31,7 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
     server.register(incidentRouter, { prefix: '/api/incidents/v1/' });
     server.register(runbookRouter, { prefix: '/api/runbooks/v1/' });
     server.register(reportRouter, { prefix: '/api/reports/v1/' });
+    server.register(csvRouter, { prefix: '/api/csv/v1/' });
 
     server.setErrorHandler((error: FastifyError, request, reply) => {
         const inputValidationError = error.code === 'FST_ERR_VALIDATION';
@@ -49,7 +51,8 @@ const mainRouter: FastifyPluginAsync = async (server: FastifyInstance) => {
             : httpResponseCode === httpConstants.HTTP_STATUS_NOT_FOUND ? ErrorCodeEnum.NOT_FOUND
                 : httpResponseCode === httpConstants.HTTP_STATUS_UNAUTHORIZED ? ErrorCodeEnum.AUTHENTICATION_FAILED
                     : httpResponseCode === httpConstants.HTTP_STATUS_FORBIDDEN ? ErrorCodeEnum.ACCESS_DENIED
-                        : isClientError ? ErrorCodeEnum.BAD_REQUEST : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
+                        : httpResponseCode === httpConstants.HTTP_STATUS_TOO_MANY_REQUESTS ? ErrorCodeEnum.RATE_LIMIT_EXCEEDED
+                            : isClientError ? ErrorCodeEnum.BAD_REQUEST : ErrorCodeEnum.INTERNAL_SERVER_ERROR;
 
         const errorResponse = {
             status: StatusEnum.FAILURE,

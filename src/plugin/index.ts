@@ -8,11 +8,10 @@ import configPlugin from './config.js';
 import reportWorkerPlugin from './reportWorkerPlugin.js';
 import cryptoPlugin from './crypto.js';
 import dbConnector from './dbConnector.js';
-
-const corsWhiteList = [
-    'http://localhost:3000',
-    'https://localhost:3000'
-];
+import rateLimiterPlugin from './rateLimiter.js';
+import swaggerPlugin from './swagger.js';
+import { closeDatabases } from '../data/initializeDatabases.js';
+import { CORS_WHITELIST } from '../types/constants.js';
 
 const registerPlugins = async (server: FastifyInstance) => {
     server.log.debug('Starting plugin registration');
@@ -32,10 +31,12 @@ const registerPlugins = async (server: FastifyInstance) => {
         server.log.debug('Registered queue worker plugin.');
 
         await server.register(cors, {
-            origin: corsWhiteList,
+            origin: CORS_WHITELIST,
             credentials: true
         });
 
+        await server.register(rateLimiterPlugin);
+        await server.register(swaggerPlugin);
         await server.register(cryptoPlugin);
 
         await server.register(fastifyJwt, {
@@ -52,6 +53,7 @@ const registerPlugins = async (server: FastifyInstance) => {
         server.log.error(error, 'Failed to register plugins. Stopping the server.');
 
         await server.close();
+        await closeDatabases(server);
         process.exit(1);
     }
 };

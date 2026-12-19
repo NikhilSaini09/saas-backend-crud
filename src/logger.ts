@@ -42,7 +42,25 @@ export const loggerConfig: LoggerOptions = {
     }
 };
 
+const logStreams: pino.StreamEntry[] = [
+    {
+        level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
+        stream: process.stdout
+    }
+];
+
+if(process.env.NODE_ENV !== 'production') {
+    logStreams.push({
+        level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
+        stream: pino.destination({
+            dest: './logs/app.log',
+            mkdir: true,
+            sync: false
+        })
+    });
+}
+
 export const appLogger = pino(
     loggerConfig,
-    // pino.destination('./logs/app.log')
+    pino.multistream(logStreams)
 );

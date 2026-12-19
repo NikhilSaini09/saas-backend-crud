@@ -1,17 +1,25 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
-import { adminService } from '../../../service/AdminService.js';
-import { StatusEnum, TOrgIdParam } from '../../../types/common.js';
-import { handleRouteError } from '../../../utils/errorUtil.js';
+import { ErrorCodeEnum, StatusEnum, TOrgIdParam } from '../../../types/common.js';
+import { AppError, handleRouteError } from '../../../utils/common.js';
 import { TAdminOrgResponse, TUpdateOrgQuotaBody } from '../admin.types.js';
 import { serializeAdminOrg } from '../helpers/adminSerializerHelper.js';
+import { invalidateReportSummaryCaches } from '../../../utils/cache.js';
+import { AdminRepoProvider } from '../../../data/factories/AdminRepoProvider.js';
 
 export const updateOrgQuotaHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
         const { orgId } = request.params as TOrgIdParam;
         const { monthlyAlertQuota } = request.body as TUpdateOrgQuotaBody;
 
-        const updated = await adminService.updateOrganisationQuota(orgId, monthlyAlertQuota);
+        const adminRepo = AdminRepoProvider.getAdminRepo();
+        const updated = await adminRepo.updateOrganisation(orgId, { monthlyAlertQuota });
+        if(!updated) {
+            throw new AppError('Organisation not found', httpConstants.HTTP_STATUS_NOT_FOUND, ErrorCodeEnum.NOT_FOUND);
+        }
+
+        await invalidateReportSummaryCaches(orgId);
+        
         const response: TAdminOrgResponse = {
             status: StatusEnum.SUCCESS,
             result: {

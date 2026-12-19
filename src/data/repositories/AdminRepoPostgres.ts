@@ -1,5 +1,6 @@
-import { TIncidentReportSummary } from '../data.types.js';
-import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
+import { SystemRoleEnum } from '../../types/common.js';
+import { TIncidentReportSummary, TOrgWithMemberRole, TPaginatedResult, TPrismaOrganisation, TPrismaUser, TUpdateOrganisationInput } from '../data.types.js';
+import { OrgRole, Prisma, PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAdminRepo } from './interfaces/IAdminRepo.js';
 
 export class AdminRepoPostgres implements IAdminRepo {
@@ -7,6 +8,115 @@ export class AdminRepoPostgres implements IAdminRepo {
 
     constructor(prismaClient: PrismaClient) {
         this.prismaClient = prismaClient;
+    }
+
+    async listAllUsers(skip: number, limit: number, search?: string, role?: SystemRoleEnum, status?: string): Promise<TPaginatedResult<TPrismaUser>> {
+        const normalizedStatus = status?.trim().toLowerCase();
+        const isActiveFilter =
+            normalizedStatus === 'active' || normalizedStatus === 'true'
+                ? true
+                : normalizedStatus === 'inactive' || normalizedStatus === 'false'
+                    ? false
+                    : undefined;
+        const where: Prisma.UserWhereInput = {
+            ...(search?.trim() && {
+                name: {
+                    startsWith: search.trim(),
+                    mode: 'insensitive'
+                }
+            }),
+            ...(role && { systemRole: role as SystemRoleEnum }),
+            ...(isActiveFilter !== undefined && { isActive: isActiveFilter })
+        };
+
+        const [items, total] = await Promise.all([
+            this.prismaClient.user.findMany({
+                where,
+                orderBy: {
+                    createdAt: 'desc'
+                },
+                skip,
+                take: limit,
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    systemRole: true,
+                    isActive: true,
+                    createdAt: true,
+                    updatedAt: true
+                }
+            }),
+            this.prismaClient.user.count({ where })
+        ]);
+
+        return { items, total };
+    }
+
+    async listAllOrganisations(skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>> {
+        const [items, total] = await Promise.all([
+            this.prismaClient.organisation.findMany({
+                orderBy: {
+                    id: 'asc'
+                },
+                skip,
+                take: limit
+            }),
+            this.prismaClient.organisation.count()
+        ]);
+
+        return { items, total };
+    }
+
+    async countOrgOwners(orgId: number): Promise<number> {
+        return this.prismaClient.orgMember.count({
+            where: {
+                orgId,
+                role: OrgRole.OWNER
+            }
+        });
+    }
+
+    async updateOrganisation(orgId: number, data: TUpdateOrganisationInput): Promise<TPrismaOrganisation | null> {
+        const existing = await this.prismaClient.organisation.findUnique({
+            where: {
+                id: orgId
+            },
+            select: {
+                id: true
+            }
+        });
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.organisation.update({
+            where: {
+                id: orgId
+            },
+            data
+        });
+    }
+
+    async deleteOrganisation(orgId: number): Promise<boolean> {
+        const existing = await this.prismaClient.organisation.findUnique({
+            where: {
+                id: orgId
+            },
+            select: {
+                id: true
+            }
+        });
+        if(!existing) {
+            return false;
+        }
+
+        await this.prismaClient.organisation.delete({
+            where: {
+                id: orgId
+            }
+        });
+        return true;
     }
 
     async getIncidentSummaryReport(orgId?: number): Promise<TIncidentReportSummary> {

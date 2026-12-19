@@ -1,6 +1,6 @@
 import { TPrismaOnCallSchedule, TPrismaService } from '../../../data/data.types.js';
 import { ServiceTierEnum } from '../../../types/common.js';
-import { toIsoString } from '../../../utils/slugUtil.js';
+import { toIsoString } from '../../../utils/common.js';
 import { TScheduleItem, TServiceItem } from '../service.types.js';
 
 export const serializeService = (service: TPrismaService): TServiceItem => ({

@@ -103,7 +103,8 @@ export enum ErrorCodeEnum {
     NOT_FOUND = 'NOT_FOUND',
     BAD_REQUEST = 'BAD_REQUEST',
     CONFLICT = 'CONFLICT',
-    QUOTA_EXCEEDED = 'QUOTA_EXCEEDED'
+    QUOTA_EXCEEDED = 'QUOTA_EXCEEDED',
+    RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED'
 }
 
 export const AnySchema = Type.Any();
@@ -131,8 +132,11 @@ export const ErrorResultSchema = Type.Object({
 export type TErrorResult = Static<typeof ErrorResultSchema>;
 
 export const PaginationQuerySchema = Type.Object({
+    search: Type.Optional(Type.String()),
     page: Type.Optional(Type.Integer({ minimum: 1 })),
-    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 }))
+    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+    status: Type.Optional(Type.String()),
+    role: Type.Optional(Type.String())
 });
 export type TPaginationQuery = Static<typeof PaginationQuerySchema>;
 

@@ -1,22 +1,37 @@
 import { cacheService } from '../../infra/cache/CacheService.js';
-import { TCachedPrismaUser } from '../../infra/cache/types/common.js';
 import { SystemRoleEnum } from '../../types/common.js';
-import { ROLE_CACHE_TTL_SECONDS, SUPER_ADMIN_ID_CACHE_KEY, USERS_LIST_CACHE_KEY, USERS_LIST_CACHE_TTL_SECONDS } from '../../types/constants.js';
+import { ROLE_CACHE_TTL_SECONDS, SUPER_ADMIN_ID_CACHE_KEY } from '../../types/constants.js';
 import {
     getIncidentOrgCacheKey,
     getOrgMemberCacheKey,
     getScheduleOrgCacheKey,
-    getServiceOrgCacheKey
-} from '../../utils/cacheUtil.js';
+    getServiceOrgCacheKey,
+    getSuperAdminCacheKey
+} from '../../utils/cache.js';
 import {
     TAuthUserWithPassword,
     TCachedOrgMembership,
+    TCreateIncidentInput,
+    TCreateOrganisationInput,
     TCreateRefreshTokenInput,
+    TCreateScheduleInput,
+    TCreateServiceInput,
     TCreateUserInput,
+    TListIncidentsFilter,
+    TOrgMemberWithUser,
+    TOrgWithMemberRole,
+    TPaginatedResult,
+    TPrismaIncident,
+    TPrismaOnCallSchedule,
+    TPrismaOrganisation,
+    TPrismaService,
     TPrismaUser,
-    TRotateRefreshSession
+    TRotateRefreshSession,
+    TUpdateIncidentInput,
+    TUpdateScheduleInput,
+    TUpdateServiceInput
 } from '../data.types.js';
-import { PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
+import { IncidentStatus, OrgRole, PrismaClient } from '../models/prisma/generated/prisma-client-auth/index.js';
 import { IAuthRepo } from './interfaces/IAuthRepo.js';
 
 export class AuthRepoPostgres implements IAuthRepo {
@@ -50,7 +65,7 @@ export class AuthRepoPostgres implements IAuthRepo {
     }
 
     async isUserSuperAdmin(userId: string): Promise<boolean> {
-        const cacheKey = `auth:is_super_admin:${userId}`;
+        const cacheKey = getSuperAdminCacheKey(userId);
         const cached = await cacheService.get<boolean>(cacheKey);
         if(cached !== null) {
             return cached;
@@ -66,22 +81,21 @@ export class AuthRepoPostgres implements IAuthRepo {
                 id: true
             }
         });
+        
         const result = Boolean(isSuperAdmin);
         await cacheService.set(cacheKey, result, ROLE_CACHE_TTL_SECONDS);
         return result;
     }
 
-    async listUsers(): Promise<TPrismaUser[]> {
-        const cachedUsers = await cacheService.get<TCachedPrismaUser[]>(USERS_LIST_CACHE_KEY);
-        if(cachedUsers) {
-            return cachedUsers.map((user) => ({
-                ...user,
-                createdAt: new Date(user.createdAt),
-                updatedAt: new Date(user.updatedAt)
-            }));
-        }
-
-        const allUsers = await this.prismaClient.user.findMany({
+    async createUser(data: TCreateUserInput): Promise<TPrismaUser> {
+        return this.prismaClient.user.create({
+            data: {
+                name: data.name.trim(),
+                email: data.email.trim().toLowerCase(),
+                passwordHash: data.passwordHash,
+                ...(data.systemRole ? { systemRole: data.systemRole } : {}),
+                ...(typeof data.isActive === 'boolean' ? { isActive: data.isActive } : {})
+            },
             select: {
                 id: true,
                 name: true,
@@ -92,9 +106,91 @@ export class AuthRepoPostgres implements IAuthRepo {
                 updatedAt: true
             }
         });
+    }
 
-        await cacheService.set(USERS_LIST_CACHE_KEY, allUsers, USERS_LIST_CACHE_TTL_SECONDS);
-        return allUsers;
+    async createUsersBatch(users: TCreateUserInput[]): Promise<number> {
+        if(users.length === 0) {
+            return 0;
+        }
+
+        const result = await this.prismaClient.user.createMany({
+            data: users.map((user) => ({
+                name: user.name.trim(),
+                email: user.email.trim().toLowerCase(),
+                passwordHash: user.passwordHash,
+                ...(user.systemRole ? { systemRole: user.systemRole } : {}),
+                ...(typeof user.isActive === 'boolean' ? { isActive: user.isActive } : {})
+            })),
+            skipDuplicates: true
+        });
+
+        return result.count;
+    }
+
+    async getUserById(userId: string): Promise<TPrismaUser | null> {
+        return this.prismaClient.user.findUnique({
+            where: {
+                id: userId
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async getUserByEmail(email: string): Promise<TPrismaUser | null> {
+        return this.prismaClient.user.findUnique({
+            where: {
+                email: email.trim().toLowerCase()
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async updateUserActiveStatus(userId: string, isActive: boolean): Promise<TPrismaUser | null> {
+        const existing = await this.prismaClient.user.findUnique({
+            where: {
+                id: userId
+            },
+            select: {
+                id: true
+            }
+        });
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.user.update({
+            where: {
+                id: userId
+            },
+            data: {
+                isActive
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                systemRole: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
     }
 
     async getUserWithPasswordByEmail(email: string): Promise<TAuthUserWithPassword | null> {
@@ -128,6 +224,21 @@ export class AuthRepoPostgres implements IAuthRepo {
         });
 
         return created.id;
+    }
+
+    async revokeRefreshToken(userId: string, sessionId: string): Promise<boolean> {
+        const result = await this.prismaClient.refreshToken.updateMany({
+            where: {
+                id: sessionId,
+                userId,
+                revokedAt: null
+            },
+            data: {
+                revokedAt: new Date()
+            }
+        });
+
+        return result.count > 0;
     }
 
     async rotateRefreshToken(
@@ -327,92 +438,570 @@ export class AuthRepoPostgres implements IAuthRepo {
         return orgId;
     }
 
-    async createUser(data: TCreateUserInput): Promise<TPrismaUser> {
-        return this.prismaClient.user.create({
-            data: {
-                name: data.name.trim(),
-                email: data.email.trim().toLowerCase(),
-                passwordHash: data.passwordHash,
-                ...(data.systemRole ? { systemRole: data.systemRole } : {})
+    async createOrganisationWithOwner(data: TCreateOrganisationInput): Promise<TPrismaOrganisation> {
+        return this.prismaClient.$transaction(async (tx) => {
+            const org = await tx.organisation.create({
+                data: {
+                    name: data.name,
+                    slug: data.slug,
+                    ...(typeof data.monthlyAlertQuota === 'number'
+                        ? { monthlyAlertQuota: data.monthlyAlertQuota }
+                        : {})
+                }
+            });
+
+            await tx.orgMember.create({
+                data: {
+                    orgId: org.id,
+                    userId: data.ownerUserId,
+                    role: OrgRole.OWNER
+                }
+            });
+
+            return org;
+        });
+    }
+
+    async listOrganisationsForUser(userId: string, skip: number, limit: number): Promise<TPaginatedResult<TOrgWithMemberRole>> {
+        const [memberships, total] = await Promise.all([
+            this.prismaClient.orgMember.findMany({
+                where: {
+                    userId
+                },
+                orderBy: {
+                    orgId: 'asc'
+                },
+                skip,
+                take: limit,
+                select: {
+                    role: true,
+                    org: true
+                }
+            }),
+            this.prismaClient.orgMember.count({
+                where: {
+                    userId
+                }
+            })
+        ]);
+
+        return {
+            items: memberships.map((membership) => ({
+                ...membership.org,
+                myRole: membership.role
+            })),
+            total
+        };
+    }
+
+    async getOrganisationById(orgId: number): Promise<TPrismaOrganisation | null> {
+        return this.prismaClient.organisation.findUnique({
+            where: {
+                id: orgId
+            }
+        });
+    }
+
+    async getOrganisationBySlug(slug: string): Promise<TPrismaOrganisation | null> {
+        return this.prismaClient.organisation.findUnique({
+            where: {
+                slug
+            }
+        });
+    }
+
+    async listOrgMembers(orgId: number, skip: number, limit: number): Promise<TPaginatedResult<TOrgMemberWithUser>> {
+        const [items, total] = await Promise.all([
+            this.prismaClient.orgMember.findMany({
+                where: {
+                    orgId
+                },
+                orderBy: { id: 'asc' },
+                skip,
+                take: limit,
+                select: {
+                    id: true,
+                    userId : true,
+                    orgId: true,
+                    role: true,
+                    joinedAt: true,
+                    user: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true,
+                            systemRole: true,
+                            isActive: true
+                        }
+                    }
+                }
+            }),
+            this.prismaClient.orgMember.count({
+                where: {
+                    orgId
+                }
+            })
+        ]);
+
+        return { items, total };
+    }
+
+    async getOrgMember(orgId: number, userId: string): Promise<TOrgMemberWithUser | null> {
+        return this.prismaClient.orgMember.findUnique({
+            where: {
+                // eslint-disable-next-line camelcase
+                userId_orgId: { userId, orgId }
             },
             select: {
                 id: true,
-                name: true,
-                email: true,
-                systemRole: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true
+                userId : true,
+                orgId: true,
+                role: true,
+                joinedAt: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        systemRole: true,
+                        isActive: true
+                    }
+                }
             }
         });
     }
 
-    async getUserById(userId: string): Promise<TPrismaUser | null> {
-        return this.prismaClient.user.findUnique({
-            where: { id: userId },
+    async addOrgMember(orgId: number, userId: string, role: OrgRole): Promise<TOrgMemberWithUser> {
+        return this.prismaClient.orgMember.create({
+            data: { orgId, userId, role },
             select: {
                 id: true,
-                name: true,
-                email: true,
-                systemRole: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true
+                userId : true,
+                orgId: true,
+                role: true,
+                joinedAt: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        systemRole: true,
+                        isActive: true
+                    }
+                }
             }
         });
     }
 
-    async getUserByEmail(email: string): Promise<TPrismaUser | null> {
-        return this.prismaClient.user.findUnique({
-            where: { email: email.trim().toLowerCase() },
+    async updateOrgMemberRole(orgId: number, userId: string, role: OrgRole): Promise<TOrgMemberWithUser | null> {
+        const existing = await this.getOrgMember(orgId, userId);
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.orgMember.update({
+            where: {
+                // eslint-disable-next-line camelcase
+                userId_orgId: { userId, orgId }
+            },
+            data: { role },
             select: {
                 id: true,
-                name: true,
-                email: true,
-                systemRole: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true
+                userId : true,
+                orgId: true,
+                role: true,
+                joinedAt: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        systemRole: true,
+                        isActive: true
+                    }
+                }
             }
         });
     }
 
-    async updateUserActiveStatus(userId: string, isActive: boolean): Promise<TPrismaUser | null> {
-        const existing = await this.prismaClient.user.findUnique({
-            where: { id: userId },
-            select: { id: true }
+    async removeOrgMember(orgId: number, userId: string): Promise<boolean> {
+        const result = await this.prismaClient.orgMember.deleteMany({
+            where: {
+                orgId,
+                userId
+            }
+        });
+        return result.count > 0;
+    }
+
+    async countMonthlyOrgIncidents(orgId: number, since: Date): Promise<number> {
+        return this.prismaClient.incident.count({
+            where: {
+                orgId,
+                triggeredAt: {
+                    gte: since
+                }
+            }
+        });
+    }
+
+    async findOpenIncidentByFingerprint(serviceId: number, fingerprint: string): Promise<TPrismaIncident | null> {
+        return this.prismaClient.incident.findFirst({
+            where: {
+                serviceId,
+                fingerprint,
+                status: {
+                    not: IncidentStatus.RESOLVED
+                }
+            },
+            orderBy: {
+                triggeredAt: 'desc'
+            }
+        });
+    }
+
+    async findPrimaryOnCallUserId(serviceId: number, at: Date): Promise<string | null> {
+        const schedule = await this.prismaClient.onCallSchedule.findFirst({
+            where: {
+                serviceId,
+                shiftStart: { lte: at },
+                shiftEnd: { gte: at },
+                user: { isActive: true }
+            },
+            orderBy: [{ priorityLevel: 'asc' }, { shiftStart: 'asc' }],
+            select: { userId: true }
+        });
+
+        return schedule?.userId ?? null;
+    }
+
+    async createIncident(data: TCreateIncidentInput): Promise<TPrismaIncident> {
+        return this.prismaClient.incident.create({
+            data: {
+                orgId: data.orgId,
+                serviceId: data.serviceId,
+                assigneeId: data.assigneeId ?? null,
+                fingerprint: data.fingerprint,
+                title: data.title,
+                ...(data.severity ? { severity: data.severity } : {})
+            }
+        });
+    }
+
+    async listIncidents(filters: TListIncidentsFilter): Promise<TPaginatedResult<TPrismaIncident>> {
+        const where = {
+            orgId: filters.orgId,
+            ...(typeof filters.serviceId === 'number' ? { serviceId: filters.serviceId } : {}),
+            ...(filters.status ? { status: filters.status } : {}),
+            ...(filters.severity ? { severity: filters.severity } : {}),
+            ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {})
+        };
+
+        const [items, total] = await Promise.all([
+            this.prismaClient.incident.findMany({
+                where,
+                orderBy: { triggeredAt: 'desc' },
+                skip: filters.skip,
+                take: filters.limit
+            }),
+            this.prismaClient.incident.count({ where })
+        ]);
+
+        return { items, total };
+    }
+
+    async getIncidentById(incidentId: number): Promise<TPrismaIncident | null> {
+        return this.prismaClient.incident.findUnique({
+            where: { id: incidentId }
+        });
+    }
+
+    async updateIncident(incidentId: number, data: TUpdateIncidentInput): Promise<TPrismaIncident | null> {
+        const existing = await this.getIncidentById(incidentId);
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.incident.update({
+            where: { id: incidentId },
+            data
+        });
+    }
+
+    async deleteIncident(incidentId: number): Promise<boolean> {
+        const existing = await this.getIncidentById(incidentId);
+        if(!existing) {
+            return false;
+        }
+
+        await this.prismaClient.incident.delete({
+            where: { id: incidentId }
+        });
+        return true;
+    }
+
+    async createService(data: TCreateServiceInput): Promise<TPrismaService> {
+        return this.prismaClient.service.create({
+            data: {
+                orgId: data.orgId,
+                name: data.name,
+                slug: data.slug,
+                ...(data.tier ? { tier: data.tier } : {}),
+                ...(typeof data.slaResponseMins === 'number'
+                    ? { slaResponseMins: data.slaResponseMins }
+                    : {})
+            }
+        });
+    }
+
+    async listServicesByOrg(orgId: number, skip: number, limit: number): Promise<TPaginatedResult<TPrismaService>> {
+        const [items, total] = await Promise.all([
+            this.prismaClient.service.findMany({
+                where: {
+                    orgId
+                },
+                orderBy: {
+                    id: 'asc'
+                },
+                skip,
+                take: limit
+            }),
+            this.prismaClient.service.count({
+                where: {
+                    orgId
+                }
+            })
+        ]);
+
+        return { items, total };
+    }
+
+    async getServiceById(serviceId: number): Promise<TPrismaService | null> {
+        return this.prismaClient.service.findUnique({
+            where: {
+                id: serviceId
+            }
+        });
+    }
+
+    async getServiceByOrgAndSlug(orgId: number, slug: string): Promise<TPrismaService | null> {
+        return this.prismaClient.service.findUnique({
+            where: {
+                // eslint-disable-next-line camelcase
+                orgId_slug: { orgId, slug }
+            }
+        });
+    }
+
+    async updateService(serviceId: number, data: TUpdateServiceInput): Promise<TPrismaService | null> {
+        const existing = await this.getServiceById(serviceId);
+        if(!existing) {
+            return null;
+        }
+
+        return this.prismaClient.service.update({
+            where: {
+                id: serviceId
+            },
+            data
+        });
+    }
+
+    async deleteService(serviceId: number): Promise<boolean> {
+        const existing = await this.getServiceById(serviceId);
+        if(!existing) {
+            return false;
+        }
+
+        await this.prismaClient.service.delete({
+            where: {
+                id: serviceId
+            }
+        });
+        return true;
+    }
+
+    async createSchedule(data: TCreateScheduleInput): Promise<TPrismaOnCallSchedule> {
+        return this.prismaClient.onCallSchedule.create({
+            data: {
+                serviceId: data.serviceId,
+                userId: data.userId,
+                ...(typeof data.priorityLevel === 'number'
+                    ? { priorityLevel: data.priorityLevel }
+                    : {}),
+                shiftStart: data.shiftStart,
+                shiftEnd: data.shiftEnd
+            },
+            select: {
+                id: true,
+                serviceId: true,
+                userId: true,
+                priorityLevel: true,
+                shiftStart: true,
+                shiftEnd: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        isActive: true
+                    }
+                }
+            }
+        });
+    }
+
+    async listSchedulesByService(
+        serviceId: number,
+        skip: number,
+        limit: number
+    ): Promise<TPaginatedResult<TPrismaOnCallSchedule>> {
+        const [items, total] = await Promise.all([
+            this.prismaClient.onCallSchedule.findMany({
+                where: {
+                    serviceId
+                },
+                orderBy: [{ priorityLevel: 'asc' }, { shiftStart: 'asc' }],
+                skip,
+                take: limit,
+                select: {
+                    id: true,
+                    serviceId: true,
+                    userId: true,
+                    priorityLevel: true,
+                    shiftStart: true,
+                    shiftEnd: true,
+                    user: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true,
+                            isActive: true
+                        }
+                    }
+                }
+            }),
+            this.prismaClient.onCallSchedule.count({
+                where: {
+                    serviceId
+                }
+            })
+        ]);
+
+        return { items, total };
+    }
+
+    async getScheduleById(scheduleId: number): Promise<TPrismaOnCallSchedule | null> {
+        return this.prismaClient.onCallSchedule.findUnique({
+            where: { id: scheduleId },
+            select: {
+                id: true,
+                serviceId: true,
+                userId: true,
+                priorityLevel: true,
+                shiftStart: true,
+                shiftEnd: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        isActive: true
+                    }
+                }
+            }
+        });
+    }
+
+    async updateSchedule(scheduleId: number, data: TUpdateScheduleInput): Promise<TPrismaOnCallSchedule | null> {
+        const existing = await this.prismaClient.onCallSchedule.findUnique({
+            where: {
+                id: scheduleId
+            },
+            select: {
+                id: true
+            }
         });
         if(!existing) {
             return null;
         }
 
-        return this.prismaClient.user.update({
-            where: { id: userId },
-            data: { isActive },
+        return this.prismaClient.onCallSchedule.update({
+            where: {
+                id: scheduleId
+            },
+            data,
             select: {
                 id: true,
-                name: true,
-                email: true,
-                systemRole: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true
+                serviceId: true,
+                userId: true,
+                priorityLevel: true,
+                shiftStart: true,
+                shiftEnd: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        isActive: true
+                    }
+                }
             }
         });
     }
 
-    async revokeRefreshToken(userId: string, sessionId: string): Promise<boolean> {
-        const result = await this.prismaClient.refreshToken.updateMany({
+    async deleteSchedule(scheduleId: number): Promise<boolean> {
+        const existing = await this.prismaClient.onCallSchedule.findUnique({
             where: {
-                id: sessionId,
-                userId,
-                revokedAt: null
+                id: scheduleId
             },
-            data: {
-                revokedAt: new Date()
+            select: {
+                id: true
             }
         });
+        if(!existing) {
+            return false;
+        }
 
-        return result.count > 0;
+        await this.prismaClient.onCallSchedule.delete({
+            where: {
+                id: scheduleId
+            }
+        });
+        return true;
+    }
+
+    async getActiveOnCallSchedules(serviceId: number, at: Date): Promise<TPrismaOnCallSchedule[]> {
+        return this.prismaClient.onCallSchedule.findMany({
+            where: {
+                serviceId,
+                shiftStart: {
+                    lte: at
+                },
+                shiftEnd: {
+                    gte: at
+                },
+                user: {
+                    isActive: true
+                }
+            },
+            orderBy: [{ priorityLevel: 'asc' }, { shiftStart: 'asc' }],
+            select: {
+                id: true,
+                serviceId: true,
+                userId: true,
+                priorityLevel: true,
+                shiftStart: true,
+                shiftEnd: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        isActive: true
+                    }
+                }
+            }
+        });
     }
 }

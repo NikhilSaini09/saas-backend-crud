@@ -32,10 +32,10 @@ export const AuthTokenResultSchema = Type.Object({
 });
 export type TAuthTokenResult = Static<typeof AuthTokenResultSchema>;
 
-export const MeResultSchema = Type.Object({
+export const MyProfileResultSchema = Type.Object({
     status: Type.Enum(StatusEnum),
     result: Type.Object({
         user: UserSchema
     })
 });
-export type TMeResult = Static<typeof MeResultSchema>;
+export type TMyProfileResult = Static<typeof MyProfileResultSchema>;

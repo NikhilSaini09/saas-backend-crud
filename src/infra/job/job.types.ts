@@ -5,13 +5,16 @@ export namespace JobTypes {
     export enum QueueNameEnum {
         REPORT = 'REPORT',
         AUDIT_LOG = 'AUDIT_LOG',
-        SUPER_ADMIN_ALERT = 'SUPER_ADMIN_ALERT'
+        SUPER_ADMIN_ALERT = 'SUPER_ADMIN_ALERT',
+        CSV = 'CSV'
     }
 
     export enum JobTypeEnum {
         GENERATE_REPORT = 'GENERATE_REPORT',
         FLUSH_AUDIT_LOGS = 'FLUSH_AUDIT_LOGS',
-        FLUSH_SUPER_ADMIN_ALERTS = 'FLUSH_SUPER_ADMIN_ALERTS'
+        FLUSH_SUPER_ADMIN_ALERTS = 'FLUSH_SUPER_ADMIN_ALERTS',
+        DOWNLOAD_CSV = 'DOWNLOAD_CSV',
+        IMPORT_CSV = 'IMPORT_CSV'
     }
 
     export enum JobStatusEnum {
@@ -53,6 +56,28 @@ export namespace JobTypes {
 
     export type TFlushBatchResult = {
         flushedCount: number;
+    };
+
+    export interface TDownloadCsvJob {
+        url: string;
+        fileName: string;
+    }
+
+    export interface TImportCsvJob {
+        filePath: string;
+        importId: string;
+    }
+
+    export type TCsvJobData = TDownloadCsvJob | TImportCsvJob;
+
+    export type TCsvJobResult = {
+        filePath?: string;
+        bytesDownloaded?: number;
+        processedRecords?: number;
+        sampledRecords?: number;
+        insertedRecords?: number;
+        skippedRecords?: number;
+        failedRecords?: number;
     };
 }
 

@@ -3,9 +3,10 @@
 @respoServiceId = 1
 @respoIncidentId = 1
 
-### ============================================================================
+###
 ### 1. HEALTH & AUTHENTICATION
-### ============================================================================
+### 
+
 
 ### Health Check
 GET {{baseUrl}}/health
@@ -71,7 +72,7 @@ Content-Type: application/json
     "password": "Password123!"
 }
 
-### Login as Disabled User - Expect 401
+### Login as Disabled User (401)
 POST {{baseUrl}}/api/auth/v1/login
 Content-Type: application/json
 
@@ -80,15 +81,8 @@ Content-Type: application/json
     "password": "Password123!"
 }
 
-@superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
-@aliceToken = {{loginAlice.response.body.result.accessToken}}
-@bobToken = {{loginBob.response.body.result.accessToken}}
-@charlieToken = {{loginCharlie.response.body.result.accessToken}}
-@danaToken = {{loginDana.response.body.result.accessToken}}
-@tempUserToken = {{registerUser.response.body.result.accessToken}}
-@tempUserId = {{registerUser.response.body.result.user.id}}
-
 ### Refresh Alice's Access Token (200)
+# @name refreshAlice
 POST {{baseUrl}}/api/auth/v1/refresh-token/
 Content-Type: application/json
 
@@ -96,6 +90,29 @@ Content-Type: application/json
     "email": "alice@respo.dev",
     "refreshToken": "{{loginAlice.response.body.result.refreshToken}}"
 }
+
+###
+# @name reLoginAlice
+POST {{baseUrl}}/api/auth/v1/login
+Content-Type: application/json
+
+{
+    "email": "alice@respo.dev",
+    "password": "Password123!"
+}
+
+###
+@superAdminToken = {{loginSuperAdmin.response.body.result.accessToken}}
+@aliceToken = {{reLoginAlice.response.body.result.accessToken}}
+@bobToken = {{loginBob.response.body.result.accessToken}}
+@charlieToken = {{loginCharlie.response.body.result.accessToken}}
+@danaToken = {{loginDana.response.body.result.accessToken}}
+@tempUserToken = {{registerUser.response.body.result.accessToken}}
+@tempUserId = {{registerUser.response.body.result.user.id}}
+
+### Verify Revoked Pre-Refresh Alice Token Fails /me (401)
+GET {{baseUrl}}/api/auth/v1/me
+Authorization: Bearer {{loginAlice.response.body.result.accessToken}}
 
 ### Get Current Profile (/me) as Charlie (200)
 GET {{baseUrl}}/api/auth/v1/me
@@ -120,15 +137,17 @@ Authorization: Bearer {{aliceToken}}
     "message": ""
 }
 
-### ============================================================================
-### 2. SUPER ADMIN & PLATFORM OBSERVABILITY (/api/admin/v1/)
-### ============================================================================
+
+###
+### 2. Super Admin & observing
+###
+
 
 ### SuperAdmin: List All Users (200)
-GET {{baseUrl}}/api/admin/v1/users
+GET {{baseUrl}}/api/admin/v1/users?page=1&limit=20
 Authorization: Bearer {{superAdminToken}}
 
-### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users - Expect 403
+### RBAC Denial: Alice (Org OWNER, not SUPER_ADMIN) Listing Users (403)
 GET {{baseUrl}}/api/admin/v1/users
 Authorization: Bearer {{aliceToken}}
 
@@ -145,7 +164,7 @@ Authorization: Bearer {{superAdminToken}}
     "monthlyAlertQuota": 6000
 }
 
-### RBAC Denial: Bob (ADMIN) Updating Org Quota - Expect 403
+### RBAC Denial: Bob (ADMIN) Updating Org Quota (403)
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/quota
 Content-Type: application/json
 Authorization: Bearer {{bobToken}}
@@ -155,6 +174,15 @@ Authorization: Bearer {{bobToken}}
 }
 
 ### SuperAdmin: Suspend & Unsuspend Org (200)
+PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isSuspended": true
+}
+
+###
 PATCH {{baseUrl}}/api/admin/v1/orgs/{{respoOrgId}}/suspend
 Content-Type: application/json
 Authorization: Bearer {{superAdminToken}}
@@ -181,9 +209,11 @@ Authorization: Bearer {{superAdminToken}}
     "isRead": true
 }
 
-### ============================================================================
-### 3. ORGANISATIONS & MEMBERS (/api/orgs/v1/)
-### ============================================================================
+
+###
+### 3. Organisations & members
+###
+
 
 ### Any Active User (Temp Tester) Creates New Org & Becomes OWNER (201)
 # @name createOrg
@@ -196,13 +226,14 @@ Authorization: Bearer {{tempUserToken}}
     "monthlyAlertQuota": 500
 }
 
+###
 @newOrgId = {{createOrg.response.body.result.organisation.id}}
 
 ### List Organisations Scoped to Alice (200)
 GET {{baseUrl}}/api/orgs/v1?page=1&limit=10
 Authorization: Bearer {{aliceToken}}
 
-### RBAC Cross-Tenant Denial: Temp Tester Reading Respo Org 1 - Expect 403
+### RBAC Cross-Tenant Denial: Temp Tester Reading Respo Org 1 (403)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{tempUserToken}}
 
@@ -210,7 +241,7 @@ Authorization: Bearer {{tempUserToken}}
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{danaToken}}
 
-### RBAC Denial: Dana (VIEWER) Updates Respo Org 1 - Expect 403
+### RBAC Denial: Dana (VIEWER) Updates Respo Org 1 (403)
 PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Content-Type: application/json
 Authorization: Bearer {{danaToken}}
@@ -228,7 +259,7 @@ Authorization: Bearer {{bobToken}}
     "name": "Respo"
 }
 
-### RBAC Denial: Bob (ADMIN) Deletes Organisation (OWNER Only) - Expect 403
+### RBAC Denial: Bob (ADMIN) Deletes Organisation (OWNER Only) (403)
 DELETE {{baseUrl}}/api/orgs/v1/{{respoOrgId}}
 Authorization: Bearer {{bobToken}}
 
@@ -244,6 +275,15 @@ Authorization: Bearer {{aliceToken}}
 {
     "email": "tester.rbac@respo.dev",
     "role": "VIEWER"
+}
+
+### RBAC Denial: Bob (ADMIN) Cannot Promote Member to OWNER (403)
+PATCH {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/members/{{tempUserId}}
+Content-Type: application/json
+Authorization: Bearer {{bobToken}}
+
+{
+    "role": "OWNER"
 }
 
 ### Alice (OWNER) Promotes Temp Tester to RESPONDER (200)
@@ -272,19 +312,20 @@ Authorization: Bearer {{aliceToken}}
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/audit-logs?page=1&limit=10
 Authorization: Bearer {{bobToken}}
 
-### RBAC Denial: Charlie (RESPONDER) Reads Org Audit Logs - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Reads Org Audit Logs (403)
 GET {{baseUrl}}/api/orgs/v1/{{respoOrgId}}/audit-logs
 Authorization: Bearer {{charlieToken}}
 
-### ============================================================================
-### 4. SERVICES & ON-CALL SCHEDULES (/api/services/v1/)
-### ============================================================================
+###
+### 4. Services & Schedules
+###
+
 
 ### Dana (VIEWER) Lists Org 1 Services (200)
 GET {{baseUrl}}/api/services/v1?orgId={{respoOrgId}}&page=1&limit=10
 Authorization: Bearer {{danaToken}}
 
-### RBAC Denial: Charlie (RESPONDER) Creates Service - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Creates Service (403)
 POST {{baseUrl}}/api/services/v1
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -307,6 +348,7 @@ Authorization: Bearer {{bobToken}}
     "slaResponseMins": 15
 }
 
+###
 @newServiceId = {{createService.response.body.result.service.id}}
 
 ### Get Service Details as Charlie (200)
@@ -344,7 +386,7 @@ Authorization: Bearer {{danaToken}}
 GET {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules
 Authorization: Bearer {{danaToken}}
 
-### RBAC Denial: Charlie (RESPONDER) Updates Schedule - Expect 403
+### RBAC Denial: Charlie (RESPONDER) Updates Schedule (403)
 PATCH {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules/{{createSchedule.response.body.result.schedule.id}}
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -353,11 +395,13 @@ Authorization: Bearer {{charlieToken}}
     "priorityLevel": 2
 }
 
-### ============================================================================
-### 5. INCIDENTS & TIMELINES (/api/incidents/v1/)
-### ============================================================================
 
-### RBAC Denial: Dana (VIEWER) Creates Incident - Expect 403
+###
+### 5. Incidents & Timelines
+###
+
+
+### RBAC Denial: Dana (VIEWER) Creates Incident (403)
 POST {{baseUrl}}/api/incidents/v1
 Content-Type: application/json
 Authorization: Bearer {{danaToken}}
@@ -388,6 +432,7 @@ Authorization: Bearer {{charlieToken}}
     }
 }
 
+###
 @newIncidentId = {{createIncident.response.body.result.incident.id}}
 
 ### Duplicate Alert Same Fingerprint -> Deduplicates into Active Incident (200, deduplicated: true)
@@ -427,9 +472,27 @@ Authorization: Bearer {{charlieToken}}
     "message": "Checked Redis connection pool; restarting worker pods now."
 }
 
-@commentEntryId = {{addComment.response.body.result.timeline.entries[2].id}}
+###
+@commentEntryId = {{addComment.response.body.result.timeline.entries[3].id}}
 
-### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) - Expect 403
+### Charlie (RESPONDER) Updates Timeline Comment Entry (200)
+PATCH {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Content-Type: application/json
+Authorization: Bearer {{charlieToken}}
+
+{
+    "message": "Checked Redis connection pool; restarted worker pods and monitoring recovery."
+}
+
+### RBAC Denial: Bob (ADMIN) Deletes Timeline Entry (OWNER Only) (403)
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Authorization: Bearer {{bobToken}}
+
+### Alice (OWNER) Deletes Timeline Comment Entry (200)
+DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/timelines/{{commentEntryId}}
+Authorization: Bearer {{aliceToken}}
+
+### RBAC Denial: Charlie (RESPONDER) Force-Closes Incident (DELETE access required) (403)
 POST {{baseUrl}}/api/incidents/v1/{{newIncidentId}}/force-close
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -451,11 +514,12 @@ Authorization: Bearer {{bobToken}}
 GET {{baseUrl}}/api/incidents/v1/{{respoIncidentId}}/timelines
 Authorization: Bearer {{danaToken}}
 
-### ============================================================================
-### 6. RUNBOOKS (/api/runbooks/v1/)
-### ============================================================================
 
-### RBAC Denial: Charlie (RESPONDER) Creates Runbook - Expect 403
+###
+### 6. Runbooks
+###
+
+### RBAC Denial: Charlie (RESPONDER) Creates Runbook (403)
 POST {{baseUrl}}/api/runbooks/v1
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -493,6 +557,7 @@ Authorization: Bearer {{bobToken}}
     ]
 }
 
+###
 @newRunbookId = {{createRunbook.response.body.result.runbook.id}}
 
 ### Charlie (RESPONDER) Executes Runbook on Incident -> Records Timeline Entry (200)
@@ -505,7 +570,7 @@ Authorization: Bearer {{charlieToken}}
     "notes": "Verified Redis recovery steps"
 }
 
-### RBAC Denial: Dana (VIEWER) Executes Runbook - Expect 403
+### RBAC Denial: Dana (VIEWER) Executes Runbook (403)
 POST {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}/execute
 Content-Type: application/json
 Authorization: Bearer {{danaToken}}
@@ -518,11 +583,13 @@ Authorization: Bearer {{danaToken}}
 GET {{baseUrl}}/api/runbooks/v1?orgId={{respoOrgId}}&page=1&limit=10
 Authorization: Bearer {{danaToken}}
 
-### ============================================================================
-### 7. REPORTS & BULLMQ WORKER (/api/reports/v1/)
-### ============================================================================
 
-### RBAC Denial: Charlie (RESPONDER) Triggers Report Generation - Expect 403
+###
+### 7. Reports & BullMq worker
+###
+
+
+### RBAC Denial: Charlie (RESPONDER) Triggers Report Generation (403)
 POST {{baseUrl}}/api/reports/v1/generate
 Content-Type: application/json
 Authorization: Bearer {{charlieToken}}
@@ -531,7 +598,7 @@ Authorization: Bearer {{charlieToken}}
     "orgId": 1
 }
 
-### Alice (OWNER) Enqueues Org Report Job via BullMQ (202 Accepted)
+### Alice (OWNER) Enqueues Org Report Job via BullMQ (202)
 # @name generateOrgReport
 POST {{baseUrl}}/api/reports/v1/generate
 Content-Type: application/json
@@ -541,7 +608,7 @@ Authorization: Bearer {{aliceToken}}
     "orgId": 1
 }
 
-### SuperAdmin Enqueues Global Platform Report Job via BullMQ (202 Accepted)
+### SuperAdmin Enqueues Global Platform Report Job via BullMQ (202)
 # @name generateGlobalReport
 POST {{baseUrl}}/api/reports/v1/generate
 Content-Type: application/json
@@ -561,24 +628,30 @@ Authorization: Bearer {{danaToken}}
 GET {{baseUrl}}/api/reports/v1/summary
 Authorization: Bearer {{superAdminToken}}
 
-### ============================================================================
-### 8. CLEANUP / DELETION ALERT TESTS & LOGOUT
-### ============================================================================
 
-### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200 on non-resolved incident)
-### (Change incidentId to any open TRIGGERED/ACKNOWLEDGED incident ID to test)
-# POST {{baseUrl}}/api/incidents/v1/2/force-close
-# Content-Type: application/json
-# Authorization: Bearer {{superAdminToken}}
-#
-# {
-#     "message": "Duplicate alert closed during chaos drill"
-# }
+###
+### 8. Cleanup / Deletion & Logout
+###
+
+### SuperAdmin Force-Closes Incident -> Triggers SuperAdminAlert (200)
+### (any open TRIGGERED/ACKNOWLEDGED incident ID)
+POST {{baseUrl}}/api/incidents/v1/2/force-close
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "message": "Duplicate alert closed during chaos drill"
+}
 
 ### Alice Deletes Created Runbook, Schedule, Incident, Service (200)
 DELETE {{baseUrl}}/api/runbooks/v1/{{newRunbookId}}
 Authorization: Bearer {{aliceToken}}
 
+###
+DELETE {{baseUrl}}/api/services/v1/{{newServiceId}}/schedules/{{createSchedule.response.body.result.schedule.id}}
+Authorization: Bearer {{aliceToken}}
+
+###
 DELETE {{baseUrl}}/api/incidents/v1/{{newIncidentId}}
 Authorization: Bearer {{aliceToken}}
 
@@ -603,6 +676,117 @@ Authorization: Bearer {{superAdminToken}}
 POST {{baseUrl}}/api/auth/v1/logout
 Authorization: Bearer {{aliceToken}}
 
-### Verify Revoked Token Fails /me -> Expect 401
+### Verify Revoked Token Fails /me (401)
 GET {{baseUrl}}/api/auth/v1/me
 Authorization: Bearer {{aliceToken}}
+
+###
+### 9. Additional routes testing
+###
+
+### Add 30 pranavs to rest pagination & query & filter - 2 inactive, 3 super-admin
+# @name pranav
+POST {{baseUrl}}/api/auth/v1/register
+Content-Type: application/json
+
+{
+    "name": "Pranav30",
+    "email": "pranav30@respo.dev",
+    "password": "Password143!"
+}
+
+### inactive random 2 pranav
+PATCH {{baseUrl}}/api/admin/v1/users/{{pranav.response.body.result.user.id}}/deactivate
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "isActive": false
+}
+
+### create 3 super admin pranav
+POST {{baseUrl}}/api/admin/v1/users/create-super-admin
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "name": "Pranav24",
+    "email": "pranav24@respo.dev",
+    "password": "Password14317!"
+}
+
+### search for active user (not super admin) whose name starts with pranav
+GET {{baseUrl}}/api/admin/v1/users?search=pran&page=1&limit=10&status=active&role=user
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+
+###
+### 10. LARGE CSV STREAMING DOWNLOAD & BATCH-SAMPLED IMPORT (BullMQ + Redis)
+###
+
+### RBAC Denial: Alice (non-SUPER_ADMIN) Cannot Queue Large CSV Download (403)
+POST {{baseUrl}}/api/csv/v1/download
+Content-Type: application/json
+Authorization: Bearer {{aliceToken}}
+
+{
+    "url": "https://data.cityofnewyork.us/resource/k397-673e.csv?$limit=1000000",
+    "fileName": "nyc-payroll-large.csv"
+}
+
+### SuperAdmin: Download Huge Online CSV (~190MB, 1M rows) via BullMQ Without Connection Timeout (202)
+### Free public NYC Citywide Payroll API (supports up to 7.3M+ rows; adjust $limit=2000000 for ~380MB)
+# @name downloadLargeCsv
+POST {{baseUrl}}/api/csv/v1/download
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "url": "https://data.cityofnewyork.us/resource/k397-673e.csv?$limit=1000000",
+    "fileName": "nyc-payroll-large.csv"
+}
+
+### RBAC Denial: Alice (non-SUPER_ADMIN) Rejected Immediately Before Upload Body Streams (403)
+POST {{baseUrl}}/api/csv/v1/upload?fileName=denied-upload.csv
+Content-Type: text/csv
+Authorization: Bearer {{aliceToken}}
+
+name,email,status
+Blocked User,blocked@csv-import.respo.dev,active
+
+### SuperAdmin: Wait for downloadLargeCsv to finish in Bull Board, then Import Same Large CSV File (1 row per 1000-row batch inserted into users) (202)
+# @name importDownloadedLargeCsv
+POST {{baseUrl}}/api/csv/v1/upload
+Content-Type: application/json
+Authorization: Bearer {{superAdminToken}}
+
+{
+    "fileName": "nyc-payroll-large.csv"
+}
+
+### SuperAdmin: Inline Streaming Upload Test (text/csv) (202)
+# @name uploadInlineCsv
+POST {{baseUrl}}/api/csv/v1/upload?fileName=sample-inline-upload.csv
+Content-Type: text/csv
+Authorization: Bearer {{superAdminToken}}
+
+first_name,last_name,email,status
+Stream Sample,One,stream.sample.1@csv-import.respo.dev,active
+Ignored Row,Two,ignored.sample.2@csv-import.respo.dev,active
+
+### Streaming Upload of Huge File from Disk via curl (recommended for 100-500MB+ so VS Code stays responsive):
+### Raw binary stream:
+###   curl -X POST "{{baseUrl}}/api/csv/v1/upload?fileName=nyc-payroll-uploaded.csv" \
+###     -H "Authorization: Bearer <SUPER_ADMIN_ACCESS_TOKEN>" \
+###     -H "Content-Type: text/csv" \
+###     --data-binary "@storage/csv/nyc-payroll-large.csv"
+###
+### Multipart form-data stream:
+###   curl -X POST "{{baseUrl}}/api/csv/v1/upload" \
+###     -H "Authorization: Bearer <SUPER_ADMIN_ACCESS_TOKEN>" \
+###     -F "file=@storage/csv/nyc-payroll-large.csv"
+###
+### Verify Sampled Users Inserted Into PostgreSQL Users Table (200)
+GET {{baseUrl}}/api/admin/v1/users?page=1&limit=20&role=user
+Authorization: Bearer {{superAdminToken}}

@@ -1,21 +1,9 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { appLogger } from '../logger.js';
-import { TAny, TUser } from '../types/common.js';
+import { SystemRoleEnum, TAny, TUser } from '../types/common.js';
 import { TAuditLogEntry } from '../apps/admin/admin.types.js';
 import { RequestHeadersEnum } from '../data/data.types.js';
-
-const SENSITIVE_KEYS = new Set([
-    'password',
-    'newpassword',
-    'currentpassword',
-    'passwordhash',
-    'hashpassword',
-    'token',
-    'refreshtoken',
-    'accesstoken',
-    'secret',
-    'authorization'
-]);
+import { SENSITIVE_AUDIT_KEYS } from '../types/constants.js';
 
 const sanitizeValue = (value: unknown): unknown => {
     if(Array.isArray(value)) {
@@ -25,7 +13,7 @@ const sanitizeValue = (value: unknown): unknown => {
     if(value && typeof value === 'object') {
         const sanitized: Record<string, unknown> = {};
         for(const [key, entryValue] of Object.entries(value as Record<string, unknown>)) {
-            sanitized[key] = SENSITIVE_KEYS.has(key.toLowerCase())
+            sanitized[key] = SENSITIVE_AUDIT_KEYS.has(key.toLowerCase())
                 ? '**********'
                 : sanitizeValue(entryValue);
         }
@@ -41,14 +29,19 @@ export const auditTrailMiddleware = async (
 ): Promise<void> => {
     try {
         const cleanUrl = request.url.split('?')[0];
-        if(cleanUrl === '/health' || !request.curUser) {
+        const isAuthRoute = cleanUrl.startsWith('/api/auth/');
+        if(cleanUrl === '/health' || (!request.curUser && !isAuthRoute)) {
             return;
         }
 
-        const user = request.curUser as TUser;
+        const user = request.curUser as TUser | null;
         const contentType = request.headers['content-type'] || '';
         const rawBody: TAny = contentType.includes('application/json') && request.body ? request.body : {};
         const updateObject: TAny = sanitizeValue(rawBody);
+        const attemptedEmail =
+            rawBody && typeof rawBody === 'object' && typeof (rawBody as Record<string, unknown>).email === 'string'
+                ? String((rawBody as Record<string, unknown>).email).trim().toLowerCase()
+                : '';
         
         const params = (request.params || {}) as Record<string, unknown>;
         const parsedParamOrgId = params.orgId ? Number(params.orgId) : NaN;
@@ -59,7 +52,7 @@ export const auditTrailMiddleware = async (
             ipAddress: request.ip,
             userAgent: request.headers[RequestHeadersEnum.USER_AGENT],
             host: request.headers[RequestHeadersEnum.HOST],
-            userId: user.id,
+            userId: user?.id ?? '-1',
             method: request.method,
             path: request.routeOptions?.url || cleanUrl,
             url: request.url,
@@ -69,9 +62,9 @@ export const auditTrailMiddleware = async (
             responseStatusCode: reply?.statusCode,
             requestTimeStamp: new Date(),
             responseTimeMS: reply.elapsedTime ? Math.round(reply.elapsedTime) : 0,
-            userName: user.name,
-            userEmail: user.email,
-            userSystemRole: user.systemRole
+            userName: user?.name ?? 'Anonymous',
+            userEmail: user?.email ?? (attemptedEmail || 'anonymous@fake.com'),
+            userSystemRole: user?.systemRole ?? SystemRoleEnum.USER
         };
 
         await request.server.auditLogQueue.enqueue(auditLog);

@@ -1,11 +1,5 @@
-import {
-    IncidentStatus,
-    OrgRole,
-    ServiceTier,
-    Severity,
-    SystemRole
-} from './models/prisma/generated/prisma-client-auth/index.js';
 import { IncidentEventTypeEnum, RunbookStepTypeEnum, SeverityEnum } from '../types/common.js';
+import { IncidentStatus, OrgRole, ServiceTier, Severity, SystemRole } from './models/prisma/generated/prisma-client-auth/index.js';
 
 export enum RequestHeadersEnum {
     USER_AGENT = 'user-agent',
@@ -44,6 +38,7 @@ export type TCreateUserInput = {
     email: string;
     passwordHash: string;
     systemRole?: SystemRole;
+    isActive?: boolean;
 };
 
 export type TCreateRefreshTokenInput = {
@@ -65,8 +60,7 @@ export type TRotateRefreshSession = {
     user: TPrismaUser;
 };
 
-export type TCachedOrgMembership =
-    | { isMember: false }
+export type TCachedOrgMembership = { isMember: false }
     | { isMember: true; role: OrgRole; isSuspended: boolean; isUserActive: boolean };
 
 export type TPaginatedResult<T> = {
@@ -294,3 +288,64 @@ export type TUpdateRunbookInput = {
     triggerSeverities?: SeverityEnum[];
     steps?: TRunbookStepData[];
 };
+
+export type TLeanTimelineDoc = {
+    _id: unknown;
+    incidentId: number;
+    orgId: number;
+    entries?: Array<{
+        _id?: unknown;
+        type: IncidentEventTypeEnum;
+        actorUserId?: string | null;
+        message: string;
+        metadata?: unknown | null;
+        createdAt?: Date;
+        updatedAt?: Date;
+    }>;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+export type TLeanRunbookDoc = {
+    _id: unknown;
+    orgId: number;
+    serviceId: number;
+    name: string;
+    triggerSeverities?: SeverityEnum[];
+    steps?: Array<{
+        order: number;
+        title: string;
+        stepType: RunbookStepTypeEnum;
+        config: unknown | null;
+    }>;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+export const mapTimelineRecord = (doc: TLeanTimelineDoc): TTimelineRecord => ({
+    _id: String(doc._id),
+    incidentId: doc.incidentId,
+    orgId: doc.orgId,
+    entries: (doc.entries ?? []).map((entry): TTimelineEntryData => ({
+        _id: String(entry._id ?? ''),
+        type: entry.type,
+        actorUserId: entry.actorUserId ?? null,
+        message: entry.message,
+        metadata: entry.metadata ?? null,
+        createdAt: entry.createdAt ?? doc.createdAt,
+        updatedAt: entry.updatedAt ?? doc.updatedAt
+    })),
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt
+});
+
+export const mapRunbookRecord = (doc: TLeanRunbookDoc): TRunbookRecord => ({
+    _id: String(doc._id),
+    orgId: doc.orgId,
+    serviceId: doc.serviceId,
+    name: doc.name,
+    triggerSeverities: doc.triggerSeverities ?? [],
+    steps: doc.steps ?? [],
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt
+});

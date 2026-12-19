@@ -1,26 +1,24 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { constants as httpConstants } from 'http2';
-import { serviceCatalogService } from '../../../service/ServiceCatalogService.js';
 import { StatusEnum } from '../../../types/common.js';
-import { handleRouteError } from '../../../utils/errorUtil.js';
-import { buildPaginationMeta } from '../../../utils/paginationUtil.js';
+import { handleRouteError, buildPaginationMeta, normalizePagination } from '../../../utils/common.js';
 import { serializeService } from '../helpers/serviceSerializerHelper.js';
 import { TListServicesQuery, TListServicesResponse } from '../service.types.js';
+import { AuthRepoProvider } from '../../../data/factories/AuthRepoProvider.js';
 
 export const listServicesHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
         const query = request.query as TListServicesQuery;
-        const { items, page, limit, total } = await serviceCatalogService.listServicesByOrg(
-            query.orgId,
-            query.page,
-            query.limit
-        );
+
+        const { page, limit, skip } = normalizePagination(query.page, query.limit);
+        const authRepo = AuthRepoProvider.getAuthRepo();
+        const res = await authRepo.listServicesByOrg(query.orgId, skip, limit);
 
         const response: TListServicesResponse = {
             status: StatusEnum.SUCCESS,
             result: {
-                items: items.map(serializeService),
-                meta: buildPaginationMeta(page, limit, total)
+                items: res.items.map(serializeService),
+                meta: buildPaginationMeta(page, limit, res.total)
             }
         };
 
